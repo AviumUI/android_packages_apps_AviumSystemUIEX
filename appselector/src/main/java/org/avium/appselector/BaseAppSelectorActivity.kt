@@ -1,0 +1,179 @@
+/*
+ * Copyright (C) 2026 The AviumUI Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package org.avium.appselector
+
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.util.function.Consumer
+
+/**
+ * Reusable Activity base class that hosts [AppSelectorScreen] with automatic handling for:
+ * - Edge-to-edge layout in [AppSelectorStyle.FULLSCREEN]
+ * - Centered rounded window sizing & cross-window blur in [AppSelectorStyle.FLOATING_BLUR]
+ * - Soft-input resize behavior and dynamic MD3 Expressive theming
+ */
+abstract class BaseAppSelectorActivity : ComponentActivity() {
+
+    private var selectorConfig by mutableStateOf(AppSelectorConfig())
+    private var selectedKeysState by mutableStateOf<List<String>>(emptyList())
+    private var blurActive by mutableStateOf(false)
+    private var refreshKey by mutableIntStateOf(0)
+    private var hasStartedOnce = false
+
+    private var floatingBlurState: Boolean? = null
+    private val floatingBackground = GradientDrawable()
+    private val blurListener = Consumer<Boolean> { enabled ->
+        updateFloatingBackground(enabled)
+    }
+
+    protected abstract fun provideSelectorConfig(): AppSelectorConfig
+
+    protected open fun loadInitialSelection(): List<String> = emptyList()
+
+    protected open fun onSelectionChanged(selectedKeys: List<String>) {}
+
+    protected open fun onAppPicked(app: SelectableApp) {
+        finish()
+    }
+
+    protected open fun onSelectorClosed() {
+        finish()
+    }
+
+    protected fun currentSelectedKeys(): List<String> = selectedKeysState
+
+    protected fun updateSelectedKeys(keys: List<String>) {
+        selectedKeysState = keys
+    }
+
+    protected fun refreshSelectorConfig() {
+        val next = provideSelectorConfig()
+        selectorConfig = next
+        if (next.title.isNotBlank()) {
+            title = next.title
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val initialConfig = provideSelectorConfig()
+        selectorConfig = initialConfig
+        if (initialConfig.style != AppSelectorStyle.FLOATING_BLUR) {
+            enableEdgeToEdge()
+        }
+
+        if (initialConfig.title.isNotBlank()) {
+            title = initialConfig.title
+        }
+
+        if (initialConfig.style == AppSelectorStyle.FLOATING_BLUR) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            updateFloatingBackground(windowManager.isCrossWindowBlurEnabled)
+            setFinishOnTouchOutside(true)
+        }
+
+        window.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN,
+        )
+
+        selectedKeysState = loadInitialSelection().distinct()
+
+        setContent {
+            AppSelectorTheme {
+                AppSelectorScreen(
+                    config = selectorConfig,
+                    selectedKeys = selectedKeysState,
+                    blurActive = blurActive,
+                    refreshKey = refreshKey,
+                    onSelectionChanged = { updated ->
+                        selectedKeysState = updated
+                        onSelectionChanged(updated)
+                    },
+                    onAppPicked = { app ->
+                        onAppPicked(app)
+                    },
+                    onClose = {
+                        onSelectorClosed()
+                    },
+                )
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        refreshSelectorConfig()
+        if (hasStartedOnce) {
+            refreshKey++
+        } else {
+            hasStartedOnce = true
+        }
+        if (selectorConfig.style == AppSelectorStyle.FLOATING_BLUR) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            val density = resources.displayMetrics.density
+            window.setLayout(
+                minOf((bounds.width() * 0.92f).toInt(), (560 * density).toInt()),
+                (bounds.height() * 0.68f).toInt(),
+            )
+            window.setGravity(Gravity.CENTER)
+            windowManager.addCrossWindowBlurEnabledListener(mainExecutor, blurListener)
+        }
+    }
+
+    override fun onStop() {
+        if (selectorConfig.style == AppSelectorStyle.FLOATING_BLUR) {
+            windowManager.removeCrossWindowBlurEnabledListener(blurListener)
+        }
+        super.onStop()
+    }
+
+    private fun updateFloatingBackground(blurEnabled: Boolean) {
+        if (floatingBlurState == blurEnabled) return
+        floatingBlurState = blurEnabled
+        blurActive = blurEnabled
+        val density = resources.displayMetrics.density
+        val color = TypedValue()
+        theme.resolveAttribute(android.R.attr.colorBackground, color, true)
+        val surfaceColor = if (color.resourceId != 0) getColor(color.resourceId) else color.data
+        floatingBackground.cornerRadius = 28 * density
+        floatingBackground.setColor(
+            (surfaceColor and 0x00ffffff) or ((if (blurEnabled) 120 else 255) shl 24),
+        )
+        window.setBackgroundDrawable(floatingBackground)
+        window.setBackgroundBlurRadius(0)
+        val attributes = window.attributes
+        attributes.blurBehindRadius = if (blurEnabled) (48 * density).toInt() else 0
+        attributes.flags = if (blurEnabled) {
+            attributes.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        } else {
+            attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+        }
+        window.attributes = attributes
+        window.setDimAmount(if (blurEnabled) 0.10f else 0.25f)
+    }
+}
