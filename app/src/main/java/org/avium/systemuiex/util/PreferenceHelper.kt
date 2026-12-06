@@ -28,6 +28,21 @@ import android.provider.Settings
 import androidx.core.content.edit
 import android.os.SystemProperties
 
+enum class AppLaunchMode(val propValue: String) {
+    BUBBLE("bubble"),
+    FREE_WINDOW("free window"),
+    NORMAL("normal");
+
+    companion object {
+        fun fromPropValue(value: String?): AppLaunchMode? = when (value) {
+            BUBBLE.propValue -> BUBBLE
+            FREE_WINDOW.propValue -> FREE_WINDOW
+            NORMAL.propValue -> NORMAL
+            else -> null
+        }
+    }
+}
+
 object PreferenceHelper {
 
     const val PREFS_NAME = "SystemUIEX_Prefs"
@@ -39,6 +54,7 @@ object PreferenceHelper {
     const val KEY_POPUP_NOTIFICATION_PORTRAIT = "pop_up_view_notification_portrait"
     const val KEY_POPUP_NOTIFICATION_LANDSCAPE = "pop_up_view_notification_landscape"
     const val KEY_APP_LAUNCH_MODE = "app_launch_mode"
+    private const val KEY_APP_LAUNCH_MODE_NAME = "app_launch_mode_name"
 
     const val SYS_PROP_POPUP_GESTURE = "persist.avium.popup_gesture"
     const val KEY_POPUP_GESTURE_FALLBACK = "pop_up_view_gesture_fallback"
@@ -226,32 +242,56 @@ object PreferenceHelper {
         }
     }
 
-    fun setPopupViewMode(context: Context, useBubbleMode: Boolean) {
-        val value = if (useBubbleMode) "bubble" else "free window"
+    fun setAppLaunchMode(context: Context, mode: AppLaunchMode) {
+        val value = mode.propValue
         try {
             SystemProperties.set(SYS_PROP_POPUP_VIEW_MODE, value)
-            val readBack = SystemProperties.get(SYS_PROP_POPUP_VIEW_MODE, "")
-            if (readBack != value) {
-                setBoolean(context, KEY_POPUP_VIEW_MODE_FALLBACK, useBubbleMode)
-            } else {
-                setBoolean(context, KEY_POPUP_VIEW_MODE_FALLBACK, useBubbleMode)
-            }
-        } catch (e: Exception) {
-            setBoolean(context, KEY_POPUP_VIEW_MODE_FALLBACK, useBubbleMode)
+        } catch (_: Exception) {
+            // Fall back to SharedPreferences below.
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit {
+            putString(KEY_APP_LAUNCH_MODE_NAME, value)
+            putBoolean(KEY_APP_LAUNCH_MODE, mode == AppLaunchMode.BUBBLE)
+            putBoolean(KEY_POPUP_VIEW_MODE_FALLBACK, mode == AppLaunchMode.BUBBLE)
         }
     }
 
-    fun getPopupViewMode(context: Context, defaultValue: Boolean = true): Boolean {
-        return try {
-            val prop = SystemProperties.get(SYS_PROP_POPUP_VIEW_MODE, if (defaultValue) "bubble" else "free window")
-            when (prop) {
-                "bubble" -> true
-                "free window" -> false
-                else -> getBoolean(context, KEY_POPUP_VIEW_MODE_FALLBACK, defaultValue)
-            }
-        } catch (e: Exception) {
-            getBoolean(context, KEY_POPUP_VIEW_MODE_FALLBACK, defaultValue)
+    fun getAppLaunchMode(
+        context: Context,
+        defaultValue: AppLaunchMode = AppLaunchMode.BUBBLE,
+    ): AppLaunchMode {
+        val propMode = try {
+            AppLaunchMode.fromPropValue(SystemProperties.get(SYS_PROP_POPUP_VIEW_MODE, ""))
+        } catch (_: Exception) {
+            null
         }
+        if (propMode != null) return propMode
+
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val savedName = prefs.getString(KEY_APP_LAUNCH_MODE_NAME, null)
+        AppLaunchMode.fromPropValue(savedName)?.let { return it }
+
+        if (prefs.contains(KEY_POPUP_VIEW_MODE_FALLBACK)) {
+            return if (prefs.getBoolean(KEY_POPUP_VIEW_MODE_FALLBACK, true)) {
+                AppLaunchMode.BUBBLE
+            } else {
+                AppLaunchMode.FREE_WINDOW
+            }
+        }
+        return defaultValue
+    }
+
+    fun setPopupViewMode(context: Context, useBubbleMode: Boolean) {
+        setAppLaunchMode(
+            context,
+            if (useBubbleMode) AppLaunchMode.BUBBLE else AppLaunchMode.FREE_WINDOW,
+        )
+    }
+
+    fun getPopupViewMode(context: Context, defaultValue: Boolean = true): Boolean {
+        val fallback = if (defaultValue) AppLaunchMode.BUBBLE else AppLaunchMode.FREE_WINDOW
+        return getAppLaunchMode(context, fallback) == AppLaunchMode.BUBBLE
     }
 
     fun setPopupNotificationJumpPortrait(context: Context, enabled: Boolean) {
