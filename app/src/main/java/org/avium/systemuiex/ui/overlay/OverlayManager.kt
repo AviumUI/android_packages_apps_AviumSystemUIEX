@@ -47,9 +47,44 @@ object OverlayManager {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val touchCoordinatesQueue = ConcurrentLinkedQueue<Triple<Float, Float, Boolean>>()
     private var isGestureActive = false
+    private var onOverlayHiddenListener: (() -> Unit)? = null
+    private var cachedSelectionKeys: List<String> = emptyList()
+    private var cachedResolvedApps: List<Pair<String, org.avium.systemuiex.model.AppInfo>> = emptyList()
+
+    fun setOnOverlayHiddenListener(listener: (() -> Unit)?) {
+        onOverlayHiddenListener = listener
+    }
+
+    fun invalidateAppCache() {
+        cachedSelectionKeys = emptyList()
+        cachedResolvedApps = emptyList()
+    }
+
+    private fun resolveSelectedAppsCached(
+        context: Context,
+        selectedApps: List<String>,
+    ): List<Pair<String, org.avium.systemuiex.model.AppInfo>> {
+        val targetKeys = selectedApps.take(Config.MAX_ICONS - 1)
+        if (targetKeys == cachedSelectionKeys && cachedResolvedApps.size == targetKeys.size) {
+            return cachedResolvedApps
+        }
+        val resolved = mutableListOf<Pair<String, org.avium.systemuiex.model.AppInfo>>()
+        targetKeys.forEach { selectionKey ->
+            try {
+                val appInfo = AppListProvider.resolveApp(context, selectionKey) ?: return@forEach
+                resolved.add(selectionKey to appInfo)
+            } catch (e: Exception) {
+                Log.w(TAG, "Unable to load gesture shortcut", e)
+            }
+        }
+        cachedSelectionKeys = targetKeys
+        cachedResolvedApps = resolved
+        return resolved
+    }
 
     private val profileReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            invalidateAppCache()
             hide(animate = false)
         }
     }
@@ -74,15 +109,9 @@ object OverlayManager {
         overlayView = circleView
 
         val visibleApps = mutableListOf<String>()
-        selectedApps.take(Config.MAX_ICONS - 1).forEach { selectionKey ->
-            try {
-                val appInfo = AppListProvider.resolveApp(applicationContext, selectionKey)
-                    ?: return@forEach
-                visibleApps.add(selectionKey)
-                circleView.addIconItem(appInfo.icon, appInfo.appName)
-            } catch (e: Exception) {
-                Log.w(TAG, "Unable to load gesture shortcut", e)
-            }
+        resolveSelectedAppsCached(applicationContext, selectedApps).forEach { (selectionKey, appInfo) ->
+            visibleApps.add(selectionKey)
+            circleView.addIconItem(appInfo.icon, appInfo.appName)
         }
 
         val moreAppsIcon = ContextCompat.getDrawable(applicationContext, R.drawable.ic_more_app_list)
@@ -153,6 +182,9 @@ object OverlayManager {
         } catch (_: Exception) {
             // View may already be detached.
         }
+        if (overlayView == null) {
+            onOverlayHiddenListener?.invoke()
+        }
     }
 
     private fun registerProfileReceiver(context: Context) {
@@ -183,6 +215,10 @@ object OverlayManager {
 
         val currentView = overlayView
         if (currentView == null) {
+            // Keep queued coordinates (including isUp=true) so show() replays fast swipes cleanly.
+            if (touchCoordinatesQueue.size >= 32) {
+                touchCoordinatesQueue.poll()
+            }
             touchCoordinatesQueue.add(Triple(x, y, isUp))
         } else {
             mainHandler.post {
@@ -190,11 +226,13 @@ object OverlayManager {
                     currentView.dispatchTouchCoordinates(x, y, isUp)
                 }
             }
+            if (isUp) {
+                touchCoordinatesQueue.clear()
+            }
         }
 
         if (isUp) {
             isGestureActive = false
-            touchCoordinatesQueue.clear()
         }
     }
 }

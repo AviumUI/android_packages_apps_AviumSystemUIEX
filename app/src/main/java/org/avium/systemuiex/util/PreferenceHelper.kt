@@ -30,13 +30,13 @@ import android.os.SystemProperties
 
 enum class AppLaunchMode(val propValue: String) {
     BUBBLE("bubble"),
-    FREE_WINDOW("free window"),
+    FREE_WINDOW("free_window"),
     NORMAL("normal");
 
     companion object {
         fun fromPropValue(value: String?): AppLaunchMode? = when (value) {
             BUBBLE.propValue -> BUBBLE
-            FREE_WINDOW.propValue -> FREE_WINDOW
+            FREE_WINDOW.propValue, "free window" -> FREE_WINDOW
             NORMAL.propValue -> NORMAL
             else -> null
         }
@@ -97,6 +97,7 @@ object PreferenceHelper {
             putString(KEY_SELECTED_APPS_LIST, joined)
             remove(KEY_SELECTED_APPS_SET)
         }
+        org.avium.systemuiex.ui.overlay.OverlayManager.invalidateAppCache()
     }
 
     fun getSelectedApps(context: Context): List<String> {
@@ -149,6 +150,7 @@ object PreferenceHelper {
         } catch (e: Exception) {
             setBoolean(context, KEY_POPUP_GESTURE_FALLBACK, enabled)
         }
+        context.sendBroadcast(Intent(ACTION_UPDATE_GESTURE_SETTINGS))
     }
 
     fun isPopupGestureEnabled(context: Context, defaultValue: Boolean = false): Boolean {
@@ -208,7 +210,7 @@ object PreferenceHelper {
         context.sendBroadcast(intent)
     }
 
-    fun getGestureAreaHeight(context: Context, defaultValue: Float = 20f): Float {
+    fun getGestureAreaHeight(context: Context, defaultValue: Float = 48f): Float {
         return try {
             val prop = SystemProperties.get(SYS_PROP_GESTURE_AREA_HEIGHT, defaultValue.toString())
             prop.toFloatOrNull() ?: getFloat(context, KEY_GESTURE_AREA_HEIGHT_FALLBACK, defaultValue)
@@ -233,7 +235,7 @@ object PreferenceHelper {
         context.sendBroadcast(intent)
     }
 
-    fun getGestureAreaWidth(context: Context, defaultValue: Float = 20f): Float {
+    fun getGestureAreaWidth(context: Context, defaultValue: Float = 36f): Float {
         return try {
             val prop = SystemProperties.get(SYS_PROP_GESTURE_AREA_WIDTH, defaultValue.toString())
             prop.toFloatOrNull() ?: getFloat(context, KEY_GESTURE_AREA_WIDTH_FALLBACK, defaultValue)
@@ -259,7 +261,7 @@ object PreferenceHelper {
 
     fun getAppLaunchMode(
         context: Context,
-        defaultValue: AppLaunchMode = AppLaunchMode.BUBBLE,
+        defaultValue: AppLaunchMode = AppLaunchMode.FREE_WINDOW,
     ): AppLaunchMode {
         val propMode = try {
             AppLaunchMode.fromPropValue(SystemProperties.get(SYS_PROP_POPUP_VIEW_MODE, ""))
