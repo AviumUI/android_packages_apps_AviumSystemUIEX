@@ -34,8 +34,12 @@
     <string name="popup_gesture_summary">通过在屏幕底部左右两侧向中心滑动快捷打开菜单</string>
     
     <string name="app_launch_mode_title">应用启动方式</string>
-    <string name="app_launch_mode_bubble">气泡窗口</string>
-    <string name="app_launch_mode_lightweight">轻量小窗 (beta)</string>
+    <string name="app_launch_mode_bubble">气泡</string>
+    <string name="app_launch_mode_lightweight">小窗</string>
+    <string name="app_launch_mode_normal">正常启动</string>
+    <string name="app_launch_mode_bubble_desc">以悬浮气泡打开应用，随时收纳与展开</string>
+    <string name="app_launch_mode_window_desc">以自由小窗打开应用，便于多任务并行</string>
+    <string name="app_launch_mode_normal_desc">使用与桌面一致的常规方式全屏打开应用</string>
     
     <string name="popupview_summary">在通过特定手势启用轻量小窗</string>
     
@@ -65,11 +69,13 @@
     <string-array name="app_launch_mode_entries">
         <item>@string/app_launch_mode_bubble</item>
         <item>@string/app_launch_mode_lightweight</item>
+        <item>@string/app_launch_mode_normal</item>
     </string-array>
 
     <string-array name="app_launch_mode_values">
         <item>bubble</item>
         <item>free_window</item>
+        <item>normal</item>
     </string-array>
 
     <string-array name="popup_tap_action_entries">
@@ -90,6 +96,9 @@
     <string name="profile_clone">应用分身</string>
     <string name="profile_private">隐私空间</string>
     <string name="profile_launch_title">以小窗打开</string>
+    <string name="profile_launch_title_bubble">以气泡打开</string>
+    <string name="profile_launch_title_window">以小窗打开</string>
+    <string name="profile_launch_title_normal">正常打开</string>
     <string name="profile_no_apps">此空间暂无可用应用，请先解锁或启用该空间。</string>
 
     <string name="app_launch_request">%1$s 想要打开 %2$s</string>
@@ -116,4 +125,20 @@
     <string name="app_launch_choose_app">选择应用和空间</string>
     <string name="app_launch_another_app">另一个应用</string>
     <string name="app_launch_choose_after_approval">允许后选择要打开的应用和空间。“始终允许”仅适用于最终选择。</string>
+
+    <string name="more_apps">更多应用</string>
+    <string name="selected_count_format">%1$d / %2$d</string>
+    <string name="blacklist_count_format">%1$d 个应用</string>
+    <string name="global_sidebar_unavailable">未安装全局侧边栏应用</string>
+    <string name="gesture_area_preview_title">手势触发区预览</string>
+    <string name="gesture_area_preview_summary">屏幕底部左右边缘（%1$d × %2$d dp）</string>
+    <string name="gesture_test_title">手势测试</string>
+    <string name="gesture_test_subtitle">模拟底部左右边缘向内滑动，预览圆弧悬浮菜单的弹簧动画与触觉反馈。</string>
+    <string name="gesture_test_left">模拟左侧手势</string>
+    <string name="gesture_test_right">模拟右侧手势</string>
+    <string name="gesture_test_open_settings">打开轻量小窗设置</string>
+    <string name="gesture_test_toast_left">模拟左侧手势</string>
+    <string name="gesture_test_toast_right">模拟右侧手势</string>
+    <string name="move_up">上移</string>
+    <string name="move_down">下移</string>
 </resources>

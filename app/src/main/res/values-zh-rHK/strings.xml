@@ -43,8 +43,12 @@
     <string name="popup_gesture">使用手勢喚醒</string>
     <string name="popup_gesture_summary">透過在屏幕底部左右兩側向中央滑動，快捷開啟選單</string>
     <string name="app_launch_mode_title">應用啟動方式</string>
-    <string name="app_launch_mode_bubble">氣泡視窗</string>
-    <string name="app_launch_mode_lightweight">輕量小窗 (beta)</string>
+    <string name="app_launch_mode_bubble">氣泡</string>
+    <string name="app_launch_mode_lightweight">小窗</string>
+    <string name="app_launch_mode_normal">正常啟動</string>
+    <string name="app_launch_mode_bubble_desc">以懸浮氣泡開啟應用，隨時收納與展開</string>
+    <string name="app_launch_mode_window_desc">以自由小窗開啟應用，便於多工並行</string>
+    <string name="app_launch_mode_normal_desc">使用與桌面一致的常規方式全螢幕開啟應用</string>
     <string name="popupview_summary">透過特定手勢啟用輕量小窗</string>
     <string name="launcher_gesture_title">向上懸停掛起應用</string>
     <string name="launcher_gesture_summary">啟用向上懸停手勢以掛起目前應用程式</string>
@@ -63,4 +67,23 @@
     <string name="private_space_settings_hint">請在系統安全設定中開啟「私人空間」完成建立。</string>
     <string name="private_space_lock">鎖定</string>
     <string name="private_space_lock_failed">無法鎖定私人空間，請重試。</string>
+    <string name="profile_launch_title_bubble">以氣泡開啟</string>
+    <string name="profile_launch_title_window">以小窗開啟</string>
+    <string name="profile_launch_title_normal">正常開啟</string>
+
+    <string name="more_apps">更多應用</string>
+    <string name="selected_count_format">%1$d / %2$d</string>
+    <string name="blacklist_count_format">%1$d 個應用</string>
+    <string name="global_sidebar_unavailable">未安裝全域側邊欄應用</string>
+    <string name="gesture_area_preview_title">手勢觸發區預覽</string>
+    <string name="gesture_area_preview_summary">屏幕底部左右邊緣（%1$d × %2$d dp）</string>
+    <string name="gesture_test_title">手勢測試</string>
+    <string name="gesture_test_subtitle">模擬底部左右邊緣向內滑動，預覽圓弧懸浮選單的彈簧動畫與觸覺回饋。</string>
+    <string name="gesture_test_left">模擬左側手勢</string>
+    <string name="gesture_test_right">模擬右側手勢</string>
+    <string name="gesture_test_open_settings">開啟輕量小窗設定</string>
+    <string name="gesture_test_toast_left">模擬左側手勢</string>
+    <string name="gesture_test_toast_right">模擬右側手勢</string>
+    <string name="move_up">上移</string>
+    <string name="move_down">下移</string>
 </resources>
