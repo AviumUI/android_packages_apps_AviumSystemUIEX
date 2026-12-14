@@ -142,10 +142,10 @@ fun MainSettingsScreen(
         mutableStateOf(PreferenceHelper.getAppLaunchMode(context))
     }
     var gestureAreaWidth by remember {
-        mutableFloatStateOf(PreferenceHelper.getGestureAreaWidth(context, 20f).coerceIn(20f, 100f))
+        mutableFloatStateOf(PreferenceHelper.getGestureAreaWidth(context).coerceIn(20f, 100f))
     }
     var gestureAreaHeight by remember {
-        mutableFloatStateOf(PreferenceHelper.getGestureAreaHeight(context, 20f).coerceIn(20f, 100f))
+        mutableFloatStateOf(PreferenceHelper.getGestureAreaHeight(context).coerceIn(20f, 100f))
     }
 
     var activeTapDialog by remember { mutableStateOf<TapActionDialogTarget?>(null) }
@@ -165,8 +165,8 @@ fun MainSettingsScreen(
         popupGestureEnabled = PreferenceHelper.isPopupGestureEnabled(context, false)
         launcherGestureEnabled = PreferenceHelper.isLauncherGestureEnabled(context, false)
         launchMode = PreferenceHelper.getAppLaunchMode(context)
-        gestureAreaWidth = PreferenceHelper.getGestureAreaWidth(context, 20f).coerceIn(20f, 100f)
-        gestureAreaHeight = PreferenceHelper.getGestureAreaHeight(context, 20f).coerceIn(20f, 100f)
+        gestureAreaWidth = PreferenceHelper.getGestureAreaWidth(context).coerceIn(20f, 100f)
+        gestureAreaHeight = PreferenceHelper.getGestureAreaHeight(context).coerceIn(20f, 100f)
     }
 
     val tapActionEntries = stringArrayResource(R.array.popup_tap_action_entries)

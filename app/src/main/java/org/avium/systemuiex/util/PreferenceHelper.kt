@@ -64,6 +64,8 @@ object PreferenceHelper {
 
     const val SYS_PROP_GESTURE_AREA_HEIGHT = "persist.avium.gesture_area_height_dp"
     const val SYS_PROP_GESTURE_AREA_WIDTH = "persist.avium.gesture_area_width_dp"
+    const val DEFAULT_GESTURE_AREA_HEIGHT_DP = 20f
+    const val DEFAULT_GESTURE_AREA_WIDTH_DP = 30f
     const val KEY_GESTURE_AREA_HEIGHT_FALLBACK = "gesture_area_height_fallback"
     const val KEY_GESTURE_AREA_WIDTH_FALLBACK = "gesture_area_width_fallback"
 
@@ -208,9 +210,12 @@ object PreferenceHelper {
         context.sendBroadcast(intent)
     }
 
-    fun getGestureAreaHeight(context: Context, defaultValue: Float = 20f): Float {
+    fun getGestureAreaHeight(
+        context: Context,
+        defaultValue: Float = DEFAULT_GESTURE_AREA_HEIGHT_DP,
+    ): Float {
         return try {
-            val prop = SystemProperties.get(SYS_PROP_GESTURE_AREA_HEIGHT, defaultValue.toString())
+            val prop = SystemProperties.get(SYS_PROP_GESTURE_AREA_HEIGHT, "")
             prop.toFloatOrNull() ?: getFloat(context, KEY_GESTURE_AREA_HEIGHT_FALLBACK, defaultValue)
         } catch (e: Exception) {
             getFloat(context, KEY_GESTURE_AREA_HEIGHT_FALLBACK, defaultValue)
@@ -233,9 +238,12 @@ object PreferenceHelper {
         context.sendBroadcast(intent)
     }
 
-    fun getGestureAreaWidth(context: Context, defaultValue: Float = 20f): Float {
+    fun getGestureAreaWidth(
+        context: Context,
+        defaultValue: Float = DEFAULT_GESTURE_AREA_WIDTH_DP,
+    ): Float {
         return try {
-            val prop = SystemProperties.get(SYS_PROP_GESTURE_AREA_WIDTH, defaultValue.toString())
+            val prop = SystemProperties.get(SYS_PROP_GESTURE_AREA_WIDTH, "")
             prop.toFloatOrNull() ?: getFloat(context, KEY_GESTURE_AREA_WIDTH_FALLBACK, defaultValue)
         } catch (e: Exception) {
             getFloat(context, KEY_GESTURE_AREA_WIDTH_FALLBACK, defaultValue)

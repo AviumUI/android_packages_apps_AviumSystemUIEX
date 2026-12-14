@@ -24,8 +24,8 @@ package org.avium.systemuiex.util
 
 object Config {
 
-    const val TRIGGER_AREA_WIDTH_DP = 20f
-    const val TRIGGER_AREA_HEIGHT_DP = 60f
+    const val TRIGGER_AREA_WIDTH_DP = 30f
+    const val TRIGGER_AREA_HEIGHT_DP = 20f
     const val MIN_SWIPE_DISTANCE_DP = 30f
     const val MAX_SWIPE_DISTANCE_DP = 300f
     const val SWIPE_ANGLE_TOLERANCE = 25.0
