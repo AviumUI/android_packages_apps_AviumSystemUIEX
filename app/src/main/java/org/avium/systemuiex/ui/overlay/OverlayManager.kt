@@ -47,6 +47,11 @@ object OverlayManager {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val touchCoordinatesQueue = ConcurrentLinkedQueue<Triple<Float, Float, Boolean>>()
     private var isGestureActive = false
+    private var onOverlayHiddenListener: (() -> Unit)? = null
+
+    fun setOnOverlayHiddenListener(listener: (() -> Unit)?) {
+        onOverlayHiddenListener = listener
+    }
 
     private val profileReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -152,6 +157,9 @@ object OverlayManager {
             windowManager.removeView(view)
         } catch (_: Exception) {
             // View may already be detached.
+        }
+        if (overlayView == null) {
+            onOverlayHiddenListener?.invoke()
         }
     }
 

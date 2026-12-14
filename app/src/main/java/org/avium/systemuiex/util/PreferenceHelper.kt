@@ -30,13 +30,13 @@ import android.os.SystemProperties
 
 enum class AppLaunchMode(val propValue: String) {
     BUBBLE("bubble"),
-    FREE_WINDOW("free window"),
+    FREE_WINDOW("free_window"),
     NORMAL("normal");
 
     companion object {
         fun fromPropValue(value: String?): AppLaunchMode? = when (value) {
             BUBBLE.propValue -> BUBBLE
-            FREE_WINDOW.propValue -> FREE_WINDOW
+            FREE_WINDOW.propValue, "free window" -> FREE_WINDOW
             NORMAL.propValue -> NORMAL
             else -> null
         }
@@ -259,7 +259,7 @@ object PreferenceHelper {
 
     fun getAppLaunchMode(
         context: Context,
-        defaultValue: AppLaunchMode = AppLaunchMode.BUBBLE,
+        defaultValue: AppLaunchMode = AppLaunchMode.FREE_WINDOW,
     ): AppLaunchMode {
         val propMode = try {
             AppLaunchMode.fromPropValue(SystemProperties.get(SYS_PROP_POPUP_VIEW_MODE, ""))
