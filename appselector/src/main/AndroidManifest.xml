@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.avium.appselector">
+
+    <application>
+        <activity
+            android:name="org.avium.appselector.AppSelectorActivity"
+            android:exported="false"
+            android:theme="@style/Theme.AviumAppSelector" />
+
+        <activity
+            android:name="org.avium.appselector.FloatingAppSelectorActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.AviumAppSelector.Floating" />
+
+        <activity
+            android:name="org.avium.appselector.DialogAppSelectorActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.AviumAppSelector.Dialog" />
+    </application>
+</manifest>
