@@ -22,6 +22,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
@@ -107,6 +108,15 @@ abstract class BaseAppSelectorActivity : ComponentActivity() {
         )
 
         selectedKeysState = loadInitialSelection().distinct()
+
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    onSelectorClosed()
+                }
+            },
+        )
 
         setContent {
             AppSelectorTheme {

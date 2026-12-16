@@ -104,13 +104,6 @@
     <string name="profile_launch_title_normal">Open normally</string>
     <string name="profile_no_apps">No available apps in this space. Unlock or enable the space to view its apps.</string>
 
-    <string name="app_launch_request">%1$s wants to open %2$s</string>
-    <string name="app_launch_allow_once">Allow once</string>
-    <string name="app_launch_allow_always">Always allow</string>
-    <string name="app_launch_deny">Deny</string>
-    <string name="app_launch_choose_space">Choose which space to open %1$s in</string>
-    <string name="app_launch_save_failed">Could not save the permission. Allowing this request once.</string>
-    <string name="app_launch_expired">This request expired or the app is no longer available. Try opening it again.</string>
     <string name="private_space_unlock">Unlock private space</string>
     <string name="private_space_create">Create private space</string>
     <string name="private_space_settings_hint">Open Private space in system security settings to create it.</string>
@@ -125,9 +118,6 @@
     <string name="private_space_unlock_failed">Unable to unlock private space. Please try again.</string>
     <string name="private_space_lock">Lock</string>
     <string name="private_space_lock_failed">Unable to lock private space. Please try again.</string>
-    <string name="app_launch_choose_app">Choose an app and space</string>
-    <string name="app_launch_another_app">another app</string>
-    <string name="app_launch_choose_after_approval">After allowing, choose the app and space to open. Always allow applies only to that selection.</string>
 
     <string name="more_apps">More apps</string>
     <string name="selected_count_format">%1$d / %2$d</string>
