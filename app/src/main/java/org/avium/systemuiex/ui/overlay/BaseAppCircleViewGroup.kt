@@ -488,6 +488,11 @@ abstract class BaseAppCircleViewGroup(
         }
     }
 
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        cancelAnimations()
+    }
+
     fun cancelAnimations() {
         isDismissing = true
         clearPendingIntroRunnables()

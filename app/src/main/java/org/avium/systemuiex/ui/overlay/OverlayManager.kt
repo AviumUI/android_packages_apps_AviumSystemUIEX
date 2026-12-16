@@ -41,6 +41,7 @@ object OverlayManager {
     private const val TAG = "OverlayManager"
 
     private var overlayView: BaseAppCircleViewGroup? = null
+    private val dismissingViews = mutableSetOf<BaseAppCircleViewGroup>()
     private var appContext: Context? = null
     private var receiverRegistered = false
 
@@ -96,6 +97,7 @@ object OverlayManager {
         if (overlayView != null) {
             hide(animate = false)
         }
+        cancelAndRemoveDismissingViews()
 
         val selectedApps = PreferenceHelper.getSelectedApps(applicationContext)
 
@@ -158,6 +160,9 @@ object OverlayManager {
     }
 
     fun hide(animate: Boolean = false, launchedIndex: Int = -1) {
+        if (!animate) {
+            cancelAndRemoveDismissingViews()
+        }
         val viewToRemove = overlayView ?: return
         overlayView = null
         isGestureActive = false
@@ -165,12 +170,24 @@ object OverlayManager {
         unregisterProfileReceiver()
 
         if (animate) {
+            dismissingViews.add(viewToRemove)
             viewToRemove.playOutroAndFinish(launchedIndex = launchedIndex) {
+                dismissingViews.remove(viewToRemove)
                 removeViewSafely(viewToRemove)
             }
         } else {
             viewToRemove.cancelAnimations()
             removeViewSafely(viewToRemove)
+        }
+    }
+
+    private fun cancelAndRemoveDismissingViews() {
+        if (dismissingViews.isEmpty()) return
+        val snapshot = dismissingViews.toList()
+        dismissingViews.clear()
+        snapshot.forEach { view ->
+            view.cancelAnimations()
+            removeViewSafely(view)
         }
     }
 

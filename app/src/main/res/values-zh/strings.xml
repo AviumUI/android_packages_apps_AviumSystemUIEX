@@ -101,13 +101,6 @@
     <string name="profile_launch_title_normal">正常打开</string>
     <string name="profile_no_apps">此空间暂无可用应用，请先解锁或启用该空间。</string>
 
-    <string name="app_launch_request">%1$s 想要打开 %2$s</string>
-    <string name="app_launch_allow_once">本次允许</string>
-    <string name="app_launch_allow_always">始终允许</string>
-    <string name="app_launch_deny">拒绝</string>
-    <string name="app_launch_choose_space">选择使用哪个空间的 %1$s</string>
-    <string name="app_launch_save_failed">无法保存始终允许规则，已按本次允许执行。</string>
-    <string name="app_launch_expired">请求已过期或应用已不可用，请重新打开。</string>
     <string name="private_space_unlock">解锁隐私空间</string>
     <string name="private_space_create">创建隐私空间</string>
     <string name="private_space_settings_hint">请在系统安全设置中打开“隐私空间”完成创建。</string>
@@ -122,9 +115,6 @@
     <string name="private_space_unlock_failed">无法解锁隐私空间，请重试。</string>
     <string name="private_space_lock">锁定</string>
     <string name="private_space_lock_failed">无法锁定隐私空间，请重试。</string>
-    <string name="app_launch_choose_app">选择应用和空间</string>
-    <string name="app_launch_another_app">另一个应用</string>
-    <string name="app_launch_choose_after_approval">允许后选择要打开的应用和空间。“始终允许”仅适用于最终选择。</string>
 
     <string name="more_apps">更多应用</string>
     <string name="selected_count_format">%1$d / %2$d</string>

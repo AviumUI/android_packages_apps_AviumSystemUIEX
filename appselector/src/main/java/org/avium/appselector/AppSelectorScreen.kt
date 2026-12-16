@@ -117,7 +117,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -152,7 +151,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private const val TAG = "AviumAppSelector"
@@ -259,7 +260,8 @@ fun AppSelectorScreen(
         config.profiles.ifEmpty { listOf(AppProfileTab.MAIN) }
     }
 
-    val loadedApps = remember { mutableStateListOf<SelectableApp>() }
+    var loadedApps by remember { mutableStateOf<List<SelectableApp>>(emptyList()) }
+    var fallbackResolvedApps by remember { mutableStateOf<Map<String, SelectableApp>>(emptyMap()) }
     var isLoading by remember { mutableStateOf(true) }
     var searchQuery by remember { mutableStateOf("") }
     var activeTab by remember(profiles) { mutableStateOf(profiles.first()) }
@@ -282,17 +284,48 @@ fun AppSelectorScreen(
     LaunchedEffect(reloadNonce, refreshKey) {
         if (loadedApps.isEmpty()) isLoading = true
         val apps = AppSelectorRepository.getLaunchableApps(context)
-        loadedApps.clear()
-        loadedApps.addAll(apps)
+        loadedApps = apps
         val behavior = currentConfig.behavior
         if (behavior is AppSelectionBehavior.MultiSelect && !behavior.matchByPackageName) {
-            val pruned = currentSelectedKeys.filter { AppSelectorRepository.keepSelection(context, it) }
-            if (pruned.size != currentSelectedKeys.size) {
-                currentOnSelectionChanged(pruned)
+            val snapshot = currentSelectedKeys
+            val removed = withContext(Dispatchers.IO) {
+                snapshot.filterNot { AppSelectorRepository.keepSelection(context, it) }.toSet()
+            }
+            if (removed.isNotEmpty()) {
+                val updated = currentSelectedKeys.filterNot { it in removed }
+                if (updated.size != currentSelectedKeys.size) {
+                    currentOnSelectionChanged(updated)
+                }
             }
         }
         refreshPrivateSpace()
         isLoading = false
+    }
+
+    LaunchedEffect(selectedKeys, loadedApps, config.behavior) {
+        val behavior = config.behavior as? AppSelectionBehavior.MultiSelect
+        if (behavior == null || behavior.matchByPackageName) {
+            if (fallbackResolvedApps.isNotEmpty()) {
+                fallbackResolvedApps = emptyMap()
+            }
+            return@LaunchedEffect
+        }
+        val loadedKeys = loadedApps.mapTo(HashSet(loadedApps.size)) { it.selectionKey }
+        val missingKeys = selectedKeys.distinct().filter { it !in loadedKeys }
+        if (missingKeys.isEmpty()) {
+            if (fallbackResolvedApps.isNotEmpty()) {
+                fallbackResolvedApps = emptyMap()
+            }
+            return@LaunchedEffect
+        }
+        val resolved = withContext(Dispatchers.IO) {
+            buildMap {
+                for (key in missingKeys) {
+                    AppSelectorRepository.resolveApp(context, key)?.let { put(key, it) }
+                }
+            }
+        }
+        fallbackResolvedApps = resolved
     }
 
     DisposableEffect(context) {
@@ -339,7 +372,7 @@ fun AppSelectorScreen(
         val lock = privateSpaceState == PrivateSpaceState.UNLOCKED
         privateSpaceBusy = true
         if (lock) {
-            loadedApps.removeAll { it.profileType == UserManager.USER_TYPE_PROFILE_PRIVATE }
+            loadedApps = loadedApps.filterNot { it.profileType == UserManager.USER_TYPE_PROFILE_PRIVATE }
         }
         scope.launch {
             try {
@@ -402,7 +435,7 @@ fun AppSelectorScreen(
             privateSpaceBusy)
 
     val filteredByProfileAndSearch = remember(
-        loadedApps.toList(),
+        loadedApps,
         activeTab,
         searchQuery,
         config.appFilter,
@@ -424,7 +457,8 @@ fun AppSelectorScreen(
     }
 
     val selectedInfos = remember(
-        loadedApps.toList(),
+        loadedApps,
+        fallbackResolvedApps,
         selectedKeys,
         activeTab,
         searchQuery,
@@ -446,7 +480,7 @@ fun AppSelectorScreen(
                 val info = if (behavior.matchByPackageName) {
                     loadedApps.firstOrNull { it.packageName == key && activeTab.matches(it) }
                 } else {
-                    byKey[key] ?: AppSelectorRepository.resolveApp(context, key)
+                    byKey[key] ?: fallbackResolvedApps[key]
                 }
                 if (info != null &&
                     seenSelectionKeys.add(info.selectionKey) &&
