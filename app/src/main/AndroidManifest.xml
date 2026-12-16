@@ -57,6 +57,9 @@
                 android:name="com.android.settings.icon"
                 android:resource="@drawable/ic_window" />
             <meta-data
+                android:name="com.android.settings.icon_tintable"
+                android:value="true" />
+            <meta-data
                 android:name="com.android.settings.summary"
                 android:resource="@string/popupview_summary" />
         </activity>
