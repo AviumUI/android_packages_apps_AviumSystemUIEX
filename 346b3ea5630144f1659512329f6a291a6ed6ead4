@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "f06bd71e_16a8afc0",
+        "filename": "appselector/src/main/java/org/avium/appselector/AppSelectorScreen.kt",
+        "patchSetId": 1
+      },
+      "lineNbr": 1455,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:26Z",
+      "side": 1,
+      "message": "pointerInput(app.selectionKey) 不会随已选列表变更重启，直接捕获 onDragStart/onDragDelta/onDragEnd 且 handleReorder() 读取旧 selectedKeys 快照，会导致拖动排序时静默丢失新增已选应用或跨行排序异常；需使用 rememberUpdatedState 包装回调并在 handleReorder() 中使用 currentSelectedKeys。",
+      "revId": "346b3ea5630144f1659512329f6a291a6ed6ead4",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "0d0970cb_4ccd4b34",
+        "filename": "appselector/src/main/java/org/avium/appselector/AppSelectorScreen.kt",
+        "patchSetId": 1
+      },
+      "lineNbr": 1629,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:26Z",
+      "side": 1,
+      "message": "pointerInput(letters) 捕获了未用 rememberUpdatedState 包装的 onSelectLetter，当多选增删已选应用导致 alphabetPositions 索引偏移而 letters 不变时，滑动字母索引条会跳转到旧偏移位置。",
+      "revId": "346b3ea5630144f1659512329f6a291a6ed6ead4",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
