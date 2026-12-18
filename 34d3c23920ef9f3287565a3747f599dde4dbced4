@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "bb152a34_be3deea4",
+        "filename": "app/src/main/java/org/avium/systemuiex/service/GestureService.kt",
+        "patchSetId": 3
+      },
+      "lineNbr": 113,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:27Z",
+      "side": 1,
+      "message": "回调中无条件调用 stopSelf() 与 OverlayManager.show() 内同步 hide(animate \u003d false) 冲突会导致新浮层立即被 onDestroy() 销毁，且快速连续触发时也应结合 startId 避免误停正在处理的新请求。",
+      "revId": "34d3c23920ef9f3287565a3747f599dde4dbced4",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "e3deb328_c76911af",
+        "filename": "app/src/main/java/org/avium/systemuiex/ui/overlay/OverlayManager.kt",
+        "patchSetId": 3
+      },
+      "lineNbr": 185,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-18T05:30:27Z",
+      "side": 1,
+      "message": "show() 在 overlayView !\u003d null 时同步调用 hide(animate \u003d false)，在置空 overlayView 后立即进入 removeViewSafely() 触发 onOverlayHiddenListener -\u003e stopSelf()，导致随后 onDestroy() 立刻销毁刚创建的新浮层；替换旧视图时应跳过隐藏回调。",
+      "revId": "34d3c23920ef9f3287565a3747f599dde4dbced4",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
