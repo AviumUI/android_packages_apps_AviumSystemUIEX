@@ -28,6 +28,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
@@ -39,6 +40,7 @@ class GestureService : Service() {
 
     private val NOTIFICATION_ID = 1001
     private val CHANNEL_ID = "GestureServiceChannel"
+    private var latestStartId: Int = -1
 
     companion object {
         fun startViaPendingIntent(context: Context, isLeft: Boolean, touchX: Float = -1f, touchY: Float = -1f) {
@@ -84,24 +86,39 @@ class GestureService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Always enter foreground immediately because PhoneWindowManager starts us via
+        // PendingIntent.getForegroundService(), avoiding ForegroundServiceDidNotStartInTimeException.
+        startForeground(
+            NOTIFICATION_ID,
+            createNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+        )
 
         if (intent == null) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
             return START_NOT_STICKY
         }
 
         if (!Settings.canDrawOverlays(this)) {
             requestOverlayPermission()
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
             return START_NOT_STICKY
         }
 
+        latestStartId = startId
+        val requestStartId = startId
         val isLeft = intent.getBooleanExtra("isLeft", true)
         val touchX = intent.getFloatExtra("touchX", intent.getFloatExtra("startX", -1f))
         val touchY = intent.getFloatExtra("touchY", intent.getFloatExtra("startY", -1f))
 
-        val notification = createNotification()
-        startForeground(NOTIFICATION_ID, notification)
+        OverlayManager.setOnOverlayHiddenListener {
+            if (latestStartId == requestStartId) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf(requestStartId)
+            }
+        }
         OverlayManager.show(this, isLeft, touchX, touchY)
         return START_NOT_STICKY
     }
@@ -140,6 +157,7 @@ class GestureService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        OverlayManager.setOnOverlayHiddenListener(null)
         OverlayManager.hide()
     }
 
