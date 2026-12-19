@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="avium_selector_default_title">選擇應用</string>
+    <string name="avium_selector_selected_apps">已選擇的應用</string>
+    <string name="avium_selector_all_apps">全部應用</string>
+    <string name="avium_selector_no_apps_selected">未選擇應用</string>
+    <string name="avium_selector_search_hint">搜尋應用程式</string>
+    <string name="avium_selector_search_no_results">沒有相符的應用程式</string>
+    <string name="avium_selector_profile_main">主空間</string>
+    <string name="avium_selector_profile_clone">應用分身</string>
+    <string name="avium_selector_profile_private">私人空間</string>
+    <string name="avium_selector_profile_no_apps">此空間暫無可用應用，請先解鎖或啟用該空間。</string>
+    <string name="avium_selector_private_space_create">建立私人空間</string>
+    <string name="avium_selector_private_space_unlock">解鎖私人空間</string>
+    <string name="avium_selector_private_space_lock">鎖定</string>
+    <string name="avium_selector_private_space_create_description">前往系統設定，建立獨立的私人應用空間。</string>
+    <string name="avium_selector_private_space_locked_description">解鎖後顯示私人應用，由系統驗證身份。</string>
+    <string name="avium_selector_private_space_settings_hint">請在系統安全設定中開啟「私人空間」完成建立。</string>
+    <string name="avium_selector_private_space_unlock_failed">無法解鎖私人空間，請重試。</string>
+    <string name="avium_selector_private_space_lock_failed">無法鎖定私人空間，請重試。</string>
+    <string name="avium_selector_close">關閉應用選擇視窗</string>
+    <string name="avium_selector_add_item">點按新增</string>
+    <string name="avium_selector_remove_item">點按移除</string>
+    <string name="avium_selector_drag_handle">拖動手柄</string>
+    <string name="avium_selector_move_up">上移</string>
+    <string name="avium_selector_move_down">下移</string>
+    <string name="avium_selector_limit_toast">你最多只能選擇 %1$d 個應用</string>
+    <string name="avium_selector_count_with_max">%1$d / %2$d</string>
+    <string name="avium_selector_count_only">%1$d 個應用</string>
+</resources>
