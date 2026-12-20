@@ -63,6 +63,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -77,6 +78,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -157,7 +159,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private const val TAG = "AviumAppSelector"
-private val SelectorOuterRadius = 22.dp
+private val SelectorOuterRadius = 20.dp
 private val SelectorInnerRadius = 4.dp
 
 private enum class SelectorCardPosition {
@@ -829,7 +831,7 @@ private fun SelectorBody(
                 containerColor = if (isFloating) {
                     MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.85f)
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
+                    MaterialTheme.colorScheme.surfaceBright
                 },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
@@ -879,7 +881,7 @@ private fun SelectorBody(
                     ContainedLoadingIndicator()
                 }
             } else if (!privateUnavailable) {
-                val railReservedEnd = if (alphabetPositions.isNotEmpty()) 30.dp else 16.dp
+                val railReservedEnd = if (alphabetPositions.isNotEmpty()) 36.dp else 16.dp
                 val canReorder = multiConfig?.allowReorder == true &&
                     searchQuery.isBlank() &&
                     selectedInfos.size > 1
@@ -953,6 +955,7 @@ private fun SelectorBody(
                                 title = config.selectedSectionTitle
                                     ?: stringResource(R.string.avium_selector_selected_apps),
                                 trailingText = badge,
+                                isFirst = true,
                             )
                         }
 
@@ -1099,7 +1102,7 @@ private fun SelectorBody(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .fillMaxHeight()
-                            .padding(vertical = 8.dp, horizontal = 2.dp),
+                            .padding(top = 8.dp, bottom = 8.dp, start = 2.dp, end = 6.dp),
                     )
                 }
             }
@@ -1111,11 +1114,17 @@ private fun SelectorBody(
 private fun SelectorSectionHeader(
     title: String,
     trailingText: String? = null,
+    isFirst: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 18.dp, bottom = 8.dp),
+            .padding(
+                start = 8.dp,
+                end = 8.dp,
+                top = if (isFirst) 12.dp else 18.dp,
+                bottom = 8.dp,
+            ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1158,10 +1167,12 @@ private fun SelectorSearchBar(
         onValueChange = onQueryChange,
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = 52.dp)
             .clip(CircleShape),
         placeholder = {
             Text(
                 text = placeholder,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1183,6 +1194,7 @@ private fun SelectorSearchBar(
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = stringResource(android.R.string.cancel),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -1209,6 +1221,14 @@ private fun SelectorProfileTabs(
     onSelect: (AppProfileTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val buttonColors = SegmentedButtonDefaults.colors(
+        activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        inactiveContainerColor = MaterialTheme.colorScheme.surfaceBright,
+        inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        activeBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
+    )
     SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
         profiles.forEachIndexed { index, tab ->
             val labelRes = when (tab) {
@@ -1220,6 +1240,7 @@ private fun SelectorProfileTabs(
                 selected = selectedTab == tab,
                 onClick = { onSelect(tab) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = profiles.size),
+                colors = buttonColors,
                 label = {
                     Text(
                         text = stringResource(labelRes),
@@ -1401,6 +1422,7 @@ private fun SelectorAppRow(
         targetValue = when {
             isDragging -> MaterialTheme.colorScheme.secondaryContainer
             isFloating -> MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.68f)
+            isSelectedSection -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f)
             else -> MaterialTheme.colorScheme.surfaceBright
         },
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
@@ -1459,8 +1481,8 @@ private fun SelectorAppRow(
             SelectorDrawableImage(
                 drawable = app.icon,
                 contentDescription = app.appName,
-                size = 40.dp,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)),
+                size = 42.dp,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)),
             )
             Spacer(Modifier.width(14.dp))
             Column(
@@ -1469,7 +1491,7 @@ private fun SelectorAppRow(
             ) {
                 Text(
                     text = app.appName,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1478,14 +1500,22 @@ private fun SelectorAppRow(
                     Text(
                         text = app.packageName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
-            if (!isSinglePick) {
+            if (isSinglePick) {
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier.size(20.dp),
+                )
+            } else {
                 if (showDragHandle) {
                     Box(
                         modifier = Modifier
@@ -1566,7 +1596,7 @@ private fun SelectorEmptyCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(SelectorOuterRadius),
         color = MaterialTheme.colorScheme.surfaceBright,
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -1661,59 +1691,68 @@ private fun SelectorAlphabetRail(
             }
         }
 
-        Column(
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
             modifier = Modifier
-                .width(26.dp)
-                .fillMaxHeight()
-                .onSizeChanged { if (it.height > 0) railHeightPx = it.height }
-                .pointerInput(letters) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        down.consume()
-                        selectAt(down.position.y)
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                                ?: event.changes.firstOrNull()
-                                ?: break
-                            if (!change.pressed) break
-                            change.consume()
-                            selectAt(change.position.y)
-                        }
-                        activeIndex = -1
-                    }
-                },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceEvenly,
+                .align(Alignment.CenterEnd)
+                .width(24.dp)
+                .fillMaxHeight(),
         ) {
-            letters.forEachIndexed { idx, letter ->
-                val active = idx == activeIndex
-                val letterScale by animateFloatAsState(
-                    targetValue = if (active) 1.35f else 1f,
-                    animationSpec = fastSpatial,
-                    label = "selectorLetterScale",
-                )
-                val letterColor by animateColorAsState(
-                    targetValue = if (active) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                    label = "selectorLetterColor",
-                )
-                Text(
-                    text = letter,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    ),
-                    color = letterColor,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = letterScale
-                        scaleY = letterScale
-                    },
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { if (it.height > 0) railHeightPx = it.height }
+                    .pointerInput(letters) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            down.consume()
+                            selectAt(down.position.y)
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                    ?: event.changes.firstOrNull()
+                                    ?: break
+                                if (!change.pressed) break
+                                change.consume()
+                                selectAt(change.position.y)
+                            }
+                            activeIndex = -1
+                        }
+                    }
+                    .padding(vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                letters.forEachIndexed { idx, letter ->
+                    val active = idx == activeIndex
+                    val letterScale by animateFloatAsState(
+                        targetValue = if (active) 1.35f else 1f,
+                        animationSpec = fastSpatial,
+                        label = "selectorLetterScale",
+                    )
+                    val letterColor by animateColorAsState(
+                        targetValue = if (active) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                        label = "selectorLetterColor",
+                    )
+                    Text(
+                        text = letter,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        ),
+                        color = letterColor,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = letterScale
+                            scaleY = letterScale
+                        },
+                    )
+                }
             }
         }
     }
