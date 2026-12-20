@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     Copyright (C) 2025-2026 The AviumUI Project
+
+     Licensed under the Apache License, Version 2.0 (the "License");
+     you may not use this file except in compliance with the License.
+     You may obtain a copy of the License at
+
+          http://www.apache.org/licenses/LICENSE-2.0
+
+     Unless required by applicable law or agreed to in writing, software
+     distributed under the License is distributed on an "AS IS" BASIS,
+     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+     See the License for the specific language governing permissions and
+     limitations under the License.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M44,70 L38,70 Q32,70 32,64 L32,38 Q32,32 38,32 L64,32 Q70,32 70,38 L70,42" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M38,38.5 L54,38.5" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M53.5,46 L70.5,46 Q76,46 76,51.5 L76,69.5 Q76,75 70.5,75 L53.5,75 Q48,75 48,69.5 L48,51.5 Q48,46 53.5,46 Z M58.3,50.2 L65.7,50.2 Q67,50.2 67,51.5 L67,51.5 Q67,52.8 65.7,52.8 L58.3,52.8 Q57,52.8 57,51.5 L57,51.5 Q57,50.2 58.3,50.2 Z M54.5,56.2 L69.5,56.2 Q72,56.2 72,58.7 L72,68.5 Q72,71 69.5,71 L54.5,71 Q52,71 52,68.5 L52,58.7 Q52,56.2 54.5,56.2 Z" />
+</vector>
