@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "485ec10d_72b8e3db",
+        "filename": "app/src/main/java/org/avium/systemuiex/ui/overlay/BaseAppCircleViewGroup.kt",
+        "patchSetId": 4
+      },
+      "lineNbr": 445,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-20T10:38:15Z",
+      "side": 1,
+      "message": "Android 的 ValueAnimator.cancel() 会同步回调 onAnimationEnd()，未区分正常结束与取消。当 OverlayManager.show() 经由 cancelAndRemoveDismissingViews() 调用 cancelAnimations() 时，此处会同步触发旧的 onComplete()，导致携带 notifyListener \u003d true 调用 removeViewSafely() 并误触发新请求的 stopSelf(requestStartId)。建议增加 cancelled 标记（在 onAnimationCancel 置 true 并跳过 onComplete）或在 cancelAnimations() 中先 removeAllListeners()。",
+      "revId": "cd0ecb884bfeae9beaba7dfec824576f9a6e00ca",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "b944065d_ebe78a7e",
+        "filename": "app/src/main/java/org/avium/systemuiex/ui/overlay/OverlayManager.kt",
+        "patchSetId": 4
+      },
+      "lineNbr": 175,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-20T10:38:15Z",
+      "side": 1,
+      "message": "cancelAndRemoveDismissingViews(notifyListener \u003d false) 会先清空 dismissingViews 再调用 view.cancelAnimations()，而 scrimAnimator?.cancel() 会同步触发此回调并以旧的 notifyListener \u003d true 调用 removeViewSafely()；此时 overlayView 尚未赋值（为 null）且 dismissingViews 已为空，会立即触发新注册的 onOverlayHiddenListener 停掉刚启动的 GestureService。建议判断 if (dismissingViews.remove(viewToRemove)) 后再调用 removeViewSafely()，配合 BaseAppCircleViewGroup 取消时不触发 onComplete()。",
+      "revId": "cd0ecb884bfeae9beaba7dfec824576f9a6e00ca",
+      "serverId": "1ec6b3db-b2c1-4fa4-84a2-4c7efe89ba71"
+    }
+  ]
+}
