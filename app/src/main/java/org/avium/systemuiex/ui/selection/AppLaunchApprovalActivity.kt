@@ -53,11 +53,12 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,13 +67,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -495,6 +497,7 @@ class AppLaunchApprovalActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     private fun ApprovalPromptStep(
         icon: Drawable?,
@@ -544,7 +547,7 @@ class AppLaunchApprovalActivity : ComponentActivity() {
             ) {
                 Button(
                     onClick = onAllowOnce,
-                    shape = CircleShape,
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp),
@@ -553,7 +556,7 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                 }
                 FilledTonalButton(
                     onClick = onAllowAlways,
-                    shape = CircleShape,
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp),
@@ -562,7 +565,7 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                 }
                 TextButton(
                     onClick = onDeny,
-                    shape = CircleShape,
+                    shapes = ButtonDefaults.shapes(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp),
@@ -573,6 +576,7 @@ class AppLaunchApprovalActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Composable
     private fun DestinationChooserStep(
         candidates: List<CandidateItem>,
@@ -601,7 +605,12 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 candidates.forEachIndexed { index, candidate ->
-                    val shape = animatedCardShape(cardPositionFor(index, candidates.size))
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pressed by interactionSource.collectIsPressedAsState()
+                    val shape = animatedCardShape(
+                        position = cardPositionFor(index, candidates.size),
+                        pressed = pressed,
+                    )
                     Surface(
                         shape = shape,
                         color = MaterialTheme.colorScheme.surfaceBright,
@@ -609,38 +618,44 @@ class AppLaunchApprovalActivity : ComponentActivity() {
                             .fillMaxWidth()
                             .clip(shape),
                     ) {
-                        Row(
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    text = candidate.displayLabel,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            },
+                            leadingContent = candidate.icon?.let { drawable ->
+                                {
+                                    DrawableImage(
+                                        drawable = drawable,
+                                        contentDescription = null,
+                                        size = 36.dp,
+                                        modifier = Modifier.clip(RoundedCornerShape(10.dp)),
+                                    )
+                                }
+                            },
+                            colors = ListItemDefaults.colors(
+                                containerColor = Color.Transparent,
+                                headlineColor = MaterialTheme.colorScheme.onSurface,
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onSelect(index) }
-                                .defaultMinSize(minHeight = 60.dp)
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            if (candidate.icon != null) {
-                                DrawableImage(
-                                    drawable = candidate.icon,
-                                    contentDescription = null,
-                                    size = 36.dp,
-                                    modifier = Modifier.clip(RoundedCornerShape(10.dp)),
-                                )
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Text(
-                                text = candidate.displayLabel,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                                .clickable(
+                                    interactionSource = interactionSource,
+                                    indication = LocalIndication.current,
+                                    onClick = { onSelect(index) },
+                                ),
+                        )
                     }
                 }
             }
             Spacer(Modifier.height(16.dp))
             TextButton(
                 onClick = onDeny,
-                shape = CircleShape,
+                shapes = ButtonDefaults.shapes(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp),

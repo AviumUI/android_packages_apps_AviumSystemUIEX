@@ -22,7 +22,6 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -33,7 +32,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -43,20 +41,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -64,13 +58,19 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -78,7 +78,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -92,7 +91,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -108,8 +106,10 @@ import androidx.compose.ui.unit.dp
 import org.avium.systemuiex.R
 import kotlin.math.roundToInt
 
-private val CardOuterRadius = 22.dp
+private val CardOuterRadius = 20.dp
 private val CardInnerRadius = 4.dp
+private val CardPressedOuterRadius = 14.dp
+private val CardPressedInnerRadius = 10.dp
 private const val DisabledAlpha = 0.38f
 
 enum class SettingsCardPosition {
@@ -126,16 +126,38 @@ fun cardPositionFor(index: Int, size: Int): SettingsCardPosition = when {
     else -> SettingsCardPosition.Middle
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun animatedCardShape(position: SettingsCardPosition): RoundedCornerShape {
-    val topTarget = when (position) {
+private fun cardShapeFor(position: SettingsCardPosition): RoundedCornerShape {
+    val top = when (position) {
         SettingsCardPosition.Single, SettingsCardPosition.First -> CardOuterRadius
         SettingsCardPosition.Middle, SettingsCardPosition.Last -> CardInnerRadius
     }
-    val bottomTarget = when (position) {
+    val bottom = when (position) {
         SettingsCardPosition.Single, SettingsCardPosition.Last -> CardOuterRadius
         SettingsCardPosition.First, SettingsCardPosition.Middle -> CardInnerRadius
+    }
+    return RoundedCornerShape(
+        topStart = top,
+        topEnd = top,
+        bottomStart = bottom,
+        bottomEnd = bottom,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun animatedCardShape(
+    position: SettingsCardPosition,
+    pressed: Boolean = false,
+): RoundedCornerShape {
+    val outer = if (pressed) CardPressedOuterRadius else CardOuterRadius
+    val inner = if (pressed) CardPressedInnerRadius else CardInnerRadius
+    val topTarget = when (position) {
+        SettingsCardPosition.Single, SettingsCardPosition.First -> outer
+        SettingsCardPosition.Middle, SettingsCardPosition.Last -> inner
+    }
+    val bottomTarget = when (position) {
+        SettingsCardPosition.Single, SettingsCardPosition.Last -> outer
+        SettingsCardPosition.First, SettingsCardPosition.Middle -> inner
     }
     val spec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     val topRadius by animateDpAsState(targetValue = topTarget, animationSpec = spec, label = "cardTopRadius")
@@ -169,7 +191,7 @@ fun SystemUIEXScaffold(
         containerColor = containerColor,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            LargeTopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
                     Text(
                         text = title,
@@ -189,7 +211,7 @@ fun SystemUIEXScaffold(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = containerColor,
                     scrolledContainerColor = containerColor,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 scrollBehavior = scrollBehavior,
@@ -218,9 +240,9 @@ fun SettingsBackButton(
         ),
         colors = IconButtonDefaults.filledTonalIconButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        modifier = modifier,
+        modifier = modifier.size(40.dp),
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_expressive_back),
@@ -259,6 +281,7 @@ fun ExpressiveCircleIconButton(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsSectionHeader(
     title: String,
@@ -275,17 +298,16 @@ fun SettingsSectionHeader(
         Text(
             text = title,
             color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelLargeEmphasized,
         )
         if (!trailingText.isNullOrEmpty()) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
+            Badge(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
                 Text(
                     text = trailingText,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
@@ -321,14 +343,9 @@ fun SettingsPreferenceItem(
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val shape = animatedCardShape(position)
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null && enabled) 0.985f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "prefItemPressScale",
-    )
+    val shape = animatedCardShape(position, pressed = pressed && enabled && onClick != null)
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
             interactionSource = interactionSource,
@@ -339,43 +356,46 @@ fun SettingsPreferenceItem(
     } else {
         Modifier
     }
+    val hasTrailing = !badgeText.isNullOrEmpty() || trailing != null || showChevron
     SettingsCardContainer(
         shape = shape,
-        containerModifier = Modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        },
+        containerModifier = Modifier,
         rowModifier = modifier.then(clickModifier),
         enabled = enabled,
         icon = icon,
         title = title,
         summary = summary,
-        trailing = {
-            if (!badgeText.isNullOrEmpty()) {
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
+        trailing = if (hasTrailing) {
+            {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(
-                        text = badgeText,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
+                    if (!badgeText.isNullOrEmpty()) {
+                        Badge(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Text(
+                                text = badgeText,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+                    if (trailing != null) {
+                        trailing()
+                    } else if (showChevron) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
-            if (trailing != null) {
-                trailing()
-            } else if (showChevron) {
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+        } else {
+            null
         },
     )
 }
@@ -392,9 +412,10 @@ fun SettingsSwitchItem(
     enabled: Boolean = true,
     icon: (@Composable () -> Unit)? = null,
 ) {
-    val shape = animatedCardShape(position)
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = animatedCardShape(position, pressed = pressed && enabled)
     val toggleModifier = Modifier.toggleable(
         value = checked,
         interactionSource = interactionSource,
@@ -416,7 +437,6 @@ fun SettingsSwitchItem(
         title = title,
         summary = summary,
         trailing = {
-            Spacer(Modifier.width(12.dp))
             Switch(
                 checked = checked,
                 onCheckedChange = null,
@@ -434,6 +454,7 @@ fun SettingsSwitchItem(
                         Icon(
                             imageVector = if (isChecked) Icons.Filled.Check else Icons.Filled.Close,
                             contentDescription = null,
+                            tint = if (isChecked && enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                             modifier = Modifier.size(SwitchDefaults.IconSize),
                         )
                     }
@@ -474,32 +495,32 @@ fun SettingsSliderItem(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .alpha(rawAlpha.coerceIn(0f, 1f))
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .alpha(rawAlpha.coerceIn(0f, 1f)),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
+            ListItem(
+                headlineContent = {
                     Text(
-                        text = valueLabel(value.roundToInt()),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
                     )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
+                },
+                trailingContent = {
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ) {
+                        Text(
+                            text = valueLabel(value.roundToInt()),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        )
+                    }
+                },
+                colors = ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    headlineColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            )
             Slider(
                 value = value.coerceIn(valueRange.start, valueRange.endInclusive),
                 onValueChange = { next ->
@@ -513,6 +534,10 @@ fun SettingsSliderItem(
                 onValueChangeFinished = onValueChangeFinished,
                 valueRange = valueRange,
                 enabled = enabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 12.dp),
             )
         }
     }
@@ -523,27 +548,29 @@ fun SettingsFooterInfoCard(
     text: String,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    ListItem(
+        headlineContent = {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        },
+        leadingContent = {
+            Icon(
+                imageVector = Icons.Filled.Info,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+        },
+        colors = ListItemDefaults.colors(
+            containerColor = Color.Transparent,
+            headlineColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Info,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(top = 2.dp)
-                .size(18.dp),
-        )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+            .padding(horizontal = 8.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -557,6 +584,8 @@ fun SettingsSingleChoiceDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(28.dp),
         title = {
             Text(
                 text = title,
@@ -568,51 +597,56 @@ fun SettingsSingleChoiceDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                options.forEach { (value, label) ->
+                options.forEachIndexed { index, (value, label) ->
                     val selected = value == selectedValue
-                    val bgColor by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                        } else {
-                            Color.Transparent
-                        },
-                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                        label = "dialogOptionBg",
-                    )
-                    Row(
+                    val optionShape = cardShapeFor(cardPositionFor(index, options.size))
+                    Surface(
+                        shape = optionShape,
+                        color = MaterialTheme.colorScheme.surfaceBright,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(bgColor)
-                            .selectable(
-                                selected = selected,
-                                role = Role.RadioButton,
-                                onClick = {
-                                    onSelect(value)
-                                    onDismiss()
-                                },
-                            )
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .clip(optionShape),
                     ) {
-                        RadioButton(
-                            selected = selected,
-                            onClick = null,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            },
+                            leadingContent = {
+                                RadioButton(
+                                    selected = selected,
+                                    onClick = null,
+                                )
+                            },
+                            colors = ListItemDefaults.colors(
+                                containerColor = Color.Transparent,
+                                headlineColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        onSelect(value)
+                                        onDismiss()
+                                    },
+                                ),
                         )
                     }
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
+        confirmButton = {},
+        dismissButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(text = stringResource(android.R.string.cancel))
             }
         },
@@ -644,49 +678,46 @@ private fun SettingsCardContainer(
             .fillMaxWidth()
             .clip(shape),
     ) {
-        Row(
-            modifier = rowModifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) {}
-                .defaultMinSize(minHeight = 68.dp)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .alpha(contentAlpha),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    icon()
-                }
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .alpha(contentAlpha)
-                    .animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
+        ListItem(
+            headlineContent = {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                if (!summary.isNullOrEmpty()) {
+            },
+            supportingContent = summary?.takeIf { it.isNotEmpty() }?.let { text ->
+                {
                     Text(
-                        text = summary,
+                        text = text,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-            if (trailing != null) {
-                trailing()
-            }
-        }
+            },
+            leadingContent = icon?.let { leading ->
+                {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .alpha(contentAlpha),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        leading()
+                    }
+                }
+            },
+            trailingContent = trailing,
+            colors = ListItemDefaults.colors(
+                containerColor = Color.Transparent,
+                headlineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
+                supportingColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+                trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
+            ),
+            modifier = rowModifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 72.dp)
+                .animateContentSize(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()),
+        )
     }
 }
 

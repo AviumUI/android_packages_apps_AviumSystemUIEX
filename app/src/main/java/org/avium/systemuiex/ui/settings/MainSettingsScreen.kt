@@ -22,18 +22,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,17 +42,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Badge
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.TonalToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,7 +69,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -78,6 +76,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -383,9 +383,11 @@ private fun HeroIllustrationCard() {
         visible = visible,
         enter = fadeIn(fastEffects) + scaleIn(initialScale = 0.94f, animationSpec = defaultSpatial),
     ) {
-        Surface(
+        Card(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceBright,
+            ),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp),
@@ -463,7 +465,6 @@ private fun LaunchModeCardItem(
     }
     val selectedOption = options.first { it.mode == selectedMode }
     val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-    val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
 
     Surface(
         shape = shape,
@@ -476,210 +477,113 @@ private fun LaunchModeCardItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.app_launch_mode_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
+            ListItem(
+                headlineContent = {
+                    Text(
+                        text = stringResource(R.string.app_launch_mode_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                },
+                supportingContent = {
                     AnimatedContent(
-                        targetState = selectedOption.labelRes,
+                        targetState = selectedOption.descRes,
                         transitionSpec = {
                             fadeIn(fastEffects) togetherWith fadeOut(fastEffects)
                         },
-                        label = "launchModePillLabel",
-                    ) { labelRes ->
+                        label = "launchModeDescription",
+                    ) { descRes ->
                         Text(
-                            text = stringResource(labelRes),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            text = stringResource(descRes),
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                }
-            }
+                },
+                trailingContent = {
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ) {
+                        AnimatedContent(
+                            targetState = selectedOption.labelRes,
+                            transitionSpec = {
+                                fadeIn(fastEffects) togetherWith fadeOut(fastEffects)
+                            },
+                            label = "launchModePillLabel",
+                        ) { labelRes ->
+                            Text(
+                                text = stringResource(labelRes),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                        }
+                    }
+                },
+                colors = ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    headlineColor = MaterialTheme.colorScheme.onSurface,
+                    supportingColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            )
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
                     .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             ) {
-                options.forEach { option ->
+                options.forEachIndexed { index, option ->
                     val selected = option.mode == selectedMode
-                    val interactionSource = remember { MutableInteractionSource() }
-                    val pressed by interactionSource.collectIsPressedAsState()
-                    val tileScale by animateFloatAsState(
-                        targetValue = when {
-                            pressed -> 0.94f
-                            selected -> 1f
-                            else -> 0.98f
+                    val buttonShapes = when {
+                        options.size <= 1 -> ToggleButtonDefaults.shapes()
+                        index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        index == options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    }
+                    TonalToggleButton(
+                        checked = selected,
+                        onCheckedChange = {
+                            if (!selected) {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                onModeSelected(option.mode)
+                            }
                         },
-                        animationSpec = fastSpatial,
-                        label = "launchModeTileScale",
-                    )
-                    val tileBg by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        },
-                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                        label = "launchModeTileBg",
-                    )
-                    val borderColor by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            Color.Transparent
-                        },
-                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                        label = "launchModeTileBorder",
-                    )
-                    val iconContainerColor by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        },
-                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                        label = "launchModeIconBg",
-                    )
-                    val iconTint by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                        label = "launchModeIconTint",
-                    )
-                    val labelColor by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                        label = "launchModeLabelColor",
-                    )
-                    val tileCorner by animateDpAsState(
-                        targetValue = if (selected) 20.dp else 14.dp,
-                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                        label = "launchModeTileCorner",
-                    )
-                    val tileShape = RoundedCornerShape(tileCorner.coerceAtLeast(0.dp))
-
-                    Surface(
-                        shape = tileShape,
-                        color = tileBg,
-                        border = BorderStroke(1.5.dp, borderColor),
+                        shapes = buttonShapes,
+                        colors = ToggleButtonDefaults.tonalToggleButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .graphicsLayer {
-                                scaleX = tileScale
-                                scaleY = tileScale
-                            }
-                            .clip(tileShape)
-                            .selectable(
-                                selected = selected,
-                                interactionSource = interactionSource,
-                                indication = LocalIndication.current,
-                                role = Role.RadioButton,
-                                onClick = {
-                                    if (!selected) {
-                                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                        onModeSelected(option.mode)
-                                    }
-                                },
-                            ),
+                            .semantics { role = Role.RadioButton },
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 14.dp),
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = selected,
-                                enter = fadeIn(fastEffects) + scaleIn(initialScale = 0.5f, animationSpec = fastSpatial),
-                                exit = fadeOut(fastEffects) + scaleOut(targetScale = 0.5f, animationSpec = fastSpatial),
-                                modifier = Modifier.align(Alignment.TopEnd),
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(11.dp),
-                                        )
-                                    }
-                                }
-                            }
-
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = iconContainerColor,
-                                    modifier = Modifier.size(40.dp),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            painter = painterResource(option.iconRes),
-                                            contentDescription = null,
-                                            tint = iconTint,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = stringResource(option.labelRes),
-                                    style = MaterialTheme.typography.labelLarge.copy(
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                    ),
-                                    color = labelColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
+                            Icon(
+                                painter = painterResource(option.iconRes),
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = stringResource(option.labelRes),
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
                         }
                     }
                 }
-            }
-
-            AnimatedContent(
-                targetState = selectedOption.descRes,
-                transitionSpec = {
-                    fadeIn(fastEffects) togetherWith fadeOut(fastEffects)
-                },
-                label = "launchModeDescription",
-            ) { descRes ->
-                Text(
-                    text = stringResource(descRes),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         }
     }
@@ -734,22 +638,14 @@ private fun GestureZonePreviewCard(
             .fillMaxWidth()
             .clip(shape),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
+        ListItem(
+            headlineContent = {
                 Text(
                     text = stringResource(R.string.gesture_area_preview_title),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
                 )
+            },
+            supportingContent = {
                 AnimatedContent(
                     targetState = widthDp.roundToInt() to heightDp.roundToInt(),
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -758,11 +654,15 @@ private fun GestureZonePreviewCard(
                     Text(
                         text = stringResource(R.string.gesture_area_preview_summary, w, h),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            }
-
+            },
+            colors = ListItemDefaults.colors(
+                containerColor = Color.Transparent,
+                headlineColor = MaterialTheme.colorScheme.onSurface,
+                supportingColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+            trailingContent = {
             // Miniature bottom-of-screen schematic showing live left & right trigger zones.
             Surface(
                 shape = RoundedCornerShape(16.dp),
@@ -807,6 +707,7 @@ private fun GestureZonePreviewCard(
                     )
                 }
             }
-        }
+            },
+        )
     }
 }

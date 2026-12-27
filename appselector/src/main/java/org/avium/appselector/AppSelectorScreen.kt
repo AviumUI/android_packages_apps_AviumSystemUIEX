@@ -74,10 +74,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
@@ -85,8 +84,10 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -95,22 +96,23 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.TonalToggleButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -147,13 +149,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -168,6 +170,8 @@ import kotlin.math.roundToInt
 private const val TAG = "AviumAppSelector"
 private val SelectorOuterRadius = 20.dp
 private val SelectorInnerRadius = 4.dp
+private val SelectorPressedOuterRadius = 14.dp
+private val SelectorPressedInnerRadius = 10.dp
 
 private enum class SelectorCardPosition {
     Single,
@@ -185,14 +189,19 @@ private fun selectorCardPositionFor(index: Int, size: Int): SelectorCardPosition
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun animatedSelectorCardShape(position: SelectorCardPosition): RoundedCornerShape {
+private fun animatedSelectorCardShape(
+    position: SelectorCardPosition,
+    pressed: Boolean = false,
+): RoundedCornerShape {
+    val outer = if (pressed) SelectorPressedOuterRadius else SelectorOuterRadius
+    val inner = if (pressed) SelectorPressedInnerRadius else SelectorInnerRadius
     val topTarget = when (position) {
-        SelectorCardPosition.Single, SelectorCardPosition.First -> SelectorOuterRadius
-        SelectorCardPosition.Middle, SelectorCardPosition.Last -> SelectorInnerRadius
+        SelectorCardPosition.Single, SelectorCardPosition.First -> outer
+        SelectorCardPosition.Middle, SelectorCardPosition.Last -> inner
     }
     val bottomTarget = when (position) {
-        SelectorCardPosition.Single, SelectorCardPosition.Last -> SelectorOuterRadius
-        SelectorCardPosition.First, SelectorCardPosition.Middle -> SelectorInnerRadius
+        SelectorCardPosition.Single, SelectorCardPosition.Last -> outer
+        SelectorCardPosition.First, SelectorCardPosition.Middle -> inner
     }
     val spec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     val topRadius by animateDpAsState(targetValue = topTarget, animationSpec = spec, label = "selectorTopRadius")
@@ -751,7 +760,7 @@ private fun FullscreenSelectorHost(
         containerColor = containerColor,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            LargeTopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
                     Text(
                         text = title,
@@ -770,9 +779,11 @@ private fun FullscreenSelectorHost(
                             ),
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
-                            modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+                            modifier = Modifier
+                                .padding(start = 12.dp, end = 4.dp)
+                                .size(40.dp),
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.avium_selector_ic_back),
@@ -785,7 +796,7 @@ private fun FullscreenSelectorHost(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = containerColor,
                     scrolledContainerColor = containerColor,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 scrollBehavior = scrollBehavior,
@@ -955,7 +966,10 @@ private fun DialogSelectorHost(
                             .padding(horizontal = 20.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = onClose) {
+                        OutlinedButton(
+                            onClick = onClose,
+                            shapes = ButtonDefaults.shapes(),
+                        ) {
                             Text(text = stringResource(android.R.string.cancel))
                         }
                     }
@@ -1347,6 +1361,7 @@ private fun SelectorBody(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SelectorSectionHeader(
     title: String,
@@ -1359,7 +1374,7 @@ private fun SelectorSectionHeader(
             .padding(
                 start = 8.dp,
                 end = 8.dp,
-                top = if (isFirst) 12.dp else 18.dp,
+                top = if (isFirst) 12.dp else 20.dp,
                 bottom = 8.dp,
             ),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1368,17 +1383,16 @@ private fun SelectorSectionHeader(
         Text(
             text = title,
             color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelLargeEmphasized,
         )
         if (!trailingText.isNullOrEmpty()) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
+            Badge(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
                 Text(
                     text = trailingText,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
@@ -1386,7 +1400,7 @@ private fun SelectorSectionHeader(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SelectorSearchBar(
     query: String,
@@ -1399,13 +1413,13 @@ private fun SelectorSearchBar(
     val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val fastSpatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
 
-    TextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clip(CircleShape),
+    SearchBarDefaults.InputField(
+        query = query,
+        onQueryChange = onQueryChange,
+        onSearch = { focusManager.clearFocus() },
+        expanded = false,
+        onExpandedChange = {},
+        modifier = modifier.fillMaxWidth(),
         placeholder = {
             Text(
                 text = placeholder,
@@ -1427,7 +1441,10 @@ private fun SelectorSearchBar(
                 enter = fadeIn(fastEffects) + scaleIn(initialScale = 0.7f, animationSpec = fastSpatial),
                 exit = fadeOut(fastEffects) + scaleOut(targetScale = 0.7f, animationSpec = fastSpatial),
             ) {
-                IconButton(onClick = { onQueryChange("") }) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
                         contentDescription = stringResource(android.R.string.cancel),
@@ -1436,21 +1453,15 @@ private fun SelectorSearchBar(
                 }
             }
         },
-        singleLine = true,
-        shape = CircleShape,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-        colors = TextFieldDefaults.colors(
+        colors = SearchBarDefaults.inputFieldColors(
             focusedContainerColor = containerColor,
             unfocusedContainerColor = containerColor,
             disabledContainerColor = containerColor,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
         ),
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SelectorProfileTabs(
     profiles: List<AppProfileTab>,
@@ -1458,34 +1469,55 @@ private fun SelectorProfileTabs(
     onSelect: (AppProfileTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val buttonColors = SegmentedButtonDefaults.colors(
-        activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-        activeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        inactiveContainerColor = MaterialTheme.colorScheme.surfaceBright,
-        inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        activeBorderColor = MaterialTheme.colorScheme.outlineVariant,
-        inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
+    val buttonColors = ToggleButtonDefaults.tonalToggleButtonColors(
+        containerColor = MaterialTheme.colorScheme.surfaceBright,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     )
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
         profiles.forEachIndexed { index, tab ->
             val labelRes = when (tab) {
                 AppProfileTab.MAIN -> R.string.avium_selector_profile_main
                 AppProfileTab.CLONE -> R.string.avium_selector_profile_clone
                 AppProfileTab.PRIVATE -> R.string.avium_selector_profile_private
             }
-            SegmentedButton(
-                selected = selectedTab == tab,
-                onClick = { onSelect(tab) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = profiles.size),
+            val selected = selectedTab == tab
+            val shapes = when {
+                profiles.size <= 1 -> ToggleButtonDefaults.shapes()
+                index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                index == profiles.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+            }
+            TonalToggleButton(
+                checked = selected,
+                onCheckedChange = { onSelect(tab) },
+                shapes = shapes,
                 colors = buttonColors,
-                label = {
-                    Text(
-                        text = stringResource(labelRes),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { role = Role.RadioButton },
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
                     )
-                },
-            )
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    text = stringResource(labelRes),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -1500,7 +1532,7 @@ private fun SelectorPrivateSpaceCard(
 ) {
     val unavailable = state == PrivateSpaceState.NOT_CREATED || state == PrivateSpaceState.LOCKED
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         modifier = modifier
             .fillMaxWidth()
@@ -1551,12 +1583,11 @@ private fun SelectorPrivateSpaceCard(
                 Button(
                     onClick = onAction,
                     enabled = !busy,
-                    shape = CircleShape,
+                    shapes = ButtonDefaults.shapes(),
                 ) {
                     if (busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
+                        LoadingIndicator(
+                            modifier = Modifier.size(20.dp),
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
                         Spacer(Modifier.width(8.dp))
@@ -1573,40 +1604,42 @@ private fun SelectorPrivateSpaceCard(
                 }
             }
         } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = stringResource(R.string.avium_selector_profile_private),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.weight(1f),
-                )
-                FilledTonalButton(
-                    onClick = onAction,
-                    enabled = !busy,
-                    shape = CircleShape,
-                ) {
-                    if (busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(Modifier.width(6.dp))
+            ListItem(
+                headlineContent = {
+                    Text(
+                        text = stringResource(R.string.avium_selector_profile_private),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                },
+                leadingContent = {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                },
+                trailingContent = {
+                    FilledTonalButton(
+                        onClick = onAction,
+                        enabled = !busy,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        if (busy) {
+                            LoadingIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text(text = stringResource(R.string.avium_selector_private_space_lock))
                     }
-                    Text(text = stringResource(R.string.avium_selector_private_space_lock))
-                }
-            }
+                },
+                colors = ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    headlineColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    leadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+            )
         }
     }
 }
@@ -1635,19 +1668,16 @@ private fun SelectorAppRow(
     onDragDelta: (Float, Float) -> Unit = { _, _ -> },
     onDragEnd: () -> Unit = {},
 ) {
-    val shape = animatedSelectorCardShape(
-        if (isDragging || (isSingleSelect && isRadioSelected)) SelectorCardPosition.Single else position,
-    )
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val shape = animatedSelectorCardShape(
+        position = if (isDragging || (isSingleSelect && isRadioSelected)) SelectorCardPosition.Single else position,
+        pressed = pressed && !isDragging,
+    )
     var rowHeightPx by remember { mutableFloatStateOf(160f) }
 
     val scale by animateFloatAsState(
-        targetValue = when {
-            isDragging -> 1.03f
-            pressed -> 0.98f
-            else -> 1f
-        },
+        targetValue = if (isDragging) 1.03f else 1f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "selectorRowScale",
     )
@@ -1679,6 +1709,17 @@ private fun SelectorAppRow(
     val moveUpLabel = stringResource(R.string.avium_selector_move_up)
     val moveDownLabel = stringResource(R.string.avium_selector_move_down)
 
+    val headlineColor = if (isSingleSelect && isRadioSelected) {
+        MaterialTheme.colorScheme.onSecondaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val supportingColor = if (isSingleSelect && isRadioSelected) {
+        MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+    }
+
     Surface(
         shape = shape,
         color = bgColor,
@@ -1693,9 +1734,139 @@ private fun SelectorAppRow(
             }
             .clip(shape),
     ) {
-        Row(
+        ListItem(
+            headlineContent = {
+                Text(
+                    text = app.appName,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            supportingContent = if (showPackageName) {
+                {
+                    Text(
+                        text = app.packageName,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                null
+            },
+            leadingContent = {
+                SelectorDrawableImage(
+                    drawable = app.icon,
+                    contentDescription = app.appName,
+                    size = 42.dp,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)),
+                )
+            },
+            trailingContent = {
+                if (isSingleSelect) {
+                    RadioButton(
+                        selected = isRadioSelected,
+                        onClick = null,
+                        colors = RadioButtonDefaults.colors(
+                            selectedColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                    )
+                } else if (isSinglePick) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (showDragHandle) {
+                            val latestOnDragStart by rememberUpdatedState(onDragStart)
+                            val latestOnDragDelta by rememberUpdatedState(onDragDelta)
+                            val latestOnDragEnd by rememberUpdatedState(onDragEnd)
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .pointerInput(app.selectionKey) {
+                                        detectDragGestures(
+                                            onDragStart = { latestOnDragStart() },
+                                            onDragEnd = { latestOnDragEnd() },
+                                            onDragCancel = { latestOnDragEnd() },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                latestOnDragDelta(dragAmount.y, rowHeightPx)
+                                            },
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.avium_selector_ic_drag_handle),
+                                    contentDescription = stringResource(R.string.avium_selector_drag_handle),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        }
+
+                        val pillBg by animateColorAsState(
+                            targetValue = if (isSelectedSection) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            label = "selectorBadgeBg",
+                        )
+                        val pillFg by animateColorAsState(
+                            targetValue = if (isSelectedSection) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                            label = "selectorBadgeFg",
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = pillBg,
+                            modifier = Modifier.size(30.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                AnimatedContent(
+                                    targetState = isSelectedSection,
+                                    transitionSpec = {
+                                        (fadeIn() + scaleIn(initialScale = 0.6f)) togetherWith
+                                            (fadeOut() + scaleOut(targetScale = 0.6f))
+                                    },
+                                    label = "selectorRowIcon",
+                                ) { selected ->
+                                    Icon(
+                                        imageVector = if (selected) Icons.Filled.Check else Icons.Filled.Add,
+                                        contentDescription = null,
+                                        tint = pillFg,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            colors = ListItemDefaults.colors(
+                containerColor = Color.Transparent,
+                headlineColor = headlineColor,
+                supportingColor = supportingColor,
+            ),
             modifier = Modifier
                 .fillMaxWidth()
+                .defaultMinSize(minHeight = 72.dp)
                 .semantics(mergeDescendants = true) {
                     if (isSingleSelect) selected = isRadioSelected
                     if (stateDesc != null) stateDescription = stateDesc
@@ -1714,141 +1885,8 @@ private fun SelectorAppRow(
                     indication = LocalIndication.current,
                     role = if (isSingleSelect) Role.RadioButton else null,
                     onClick = onClick,
-                )
-                .defaultMinSize(minHeight = if (isSinglePick) 60.dp else 68.dp)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SelectorDrawableImage(
-                drawable = app.icon,
-                contentDescription = app.appName,
-                size = 42.dp,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)),
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = app.appName,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    color = if (isSingleSelect && isRadioSelected) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (showPackageName) {
-                    Text(
-                        text = app.packageName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (isSingleSelect && isRadioSelected) {
-                            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            if (isSingleSelect) {
-                Spacer(Modifier.width(8.dp))
-                RadioButton(
-                    selected = isRadioSelected,
-                    onClick = null,
-                    colors = RadioButtonDefaults.colors(
-                        selectedColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
-            } else if (isSinglePick) {
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    modifier = Modifier.size(20.dp),
-                )
-            } else {
-                if (showDragHandle) {
-                    val latestOnDragStart by rememberUpdatedState(onDragStart)
-                    val latestOnDragDelta by rememberUpdatedState(onDragDelta)
-                    val latestOnDragEnd by rememberUpdatedState(onDragEnd)
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .pointerInput(app.selectionKey) {
-                                detectDragGestures(
-                                    onDragStart = { latestOnDragStart() },
-                                    onDragEnd = { latestOnDragEnd() },
-                                    onDragCancel = { latestOnDragEnd() },
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        latestOnDragDelta(dragAmount.y, rowHeightPx)
-                                    },
-                                )
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.avium_selector_ic_drag_handle),
-                            contentDescription = stringResource(R.string.avium_selector_drag_handle),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(4.dp))
-                }
-
-                val pillBg by animateColorAsState(
-                    targetValue = if (isSelectedSection) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                    label = "selectorBadgeBg",
-                )
-                val pillFg by animateColorAsState(
-                    targetValue = if (isSelectedSection) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                    label = "selectorBadgeFg",
-                )
-                Surface(
-                    shape = CircleShape,
-                    color = pillBg,
-                    modifier = Modifier.size(30.dp),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        AnimatedContent(
-                            targetState = isSelectedSection,
-                            transitionSpec = {
-                                (fadeIn() + scaleIn(initialScale = 0.6f)) togetherWith
-                                    (fadeOut() + scaleOut(targetScale = 0.6f))
-                            },
-                            label = "selectorRowIcon",
-                        ) { selected ->
-                            Icon(
-                                imageVector = if (selected) Icons.Filled.Check else Icons.Filled.Add,
-                                contentDescription = null,
-                                tint = pillFg,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
-            }
-        }
+                ),
+        )
     }
 }
 
@@ -1862,25 +1900,26 @@ private fun SelectorEmptyCard(
         color = MaterialTheme.colorScheme.surfaceBright,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 22.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        ListItem(
+            headlineContent = {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            leadingContent = {
+                Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+            },
+            colors = ListItemDefaults.colors(
+                containerColor = Color.Transparent,
+                headlineColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+        )
     }
 }
 
