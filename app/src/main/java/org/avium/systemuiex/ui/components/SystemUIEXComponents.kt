@@ -22,7 +22,6 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -33,7 +32,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -64,13 +62,16 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -78,7 +79,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -108,7 +108,7 @@ import androidx.compose.ui.unit.dp
 import org.avium.systemuiex.R
 import kotlin.math.roundToInt
 
-private val CardOuterRadius = 22.dp
+private val CardOuterRadius = 20.dp
 private val CardInnerRadius = 4.dp
 private const val DisabledAlpha = 0.38f
 
@@ -124,6 +124,23 @@ fun cardPositionFor(index: Int, size: Int): SettingsCardPosition = when {
     index == 0 -> SettingsCardPosition.First
     index == size - 1 -> SettingsCardPosition.Last
     else -> SettingsCardPosition.Middle
+}
+
+private fun cardShapeFor(position: SettingsCardPosition): RoundedCornerShape {
+    val top = when (position) {
+        SettingsCardPosition.Single, SettingsCardPosition.First -> CardOuterRadius
+        SettingsCardPosition.Middle, SettingsCardPosition.Last -> CardInnerRadius
+    }
+    val bottom = when (position) {
+        SettingsCardPosition.Single, SettingsCardPosition.Last -> CardOuterRadius
+        SettingsCardPosition.First, SettingsCardPosition.Middle -> CardInnerRadius
+    }
+    return RoundedCornerShape(
+        topStart = top,
+        topEnd = top,
+        bottomStart = bottom,
+        bottomEnd = bottom,
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -169,7 +186,7 @@ fun SystemUIEXScaffold(
         containerColor = containerColor,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            LargeTopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
                     Text(
                         text = title,
@@ -189,7 +206,7 @@ fun SystemUIEXScaffold(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = containerColor,
                     scrolledContainerColor = containerColor,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 scrollBehavior = scrollBehavior,
@@ -218,9 +235,9 @@ fun SettingsBackButton(
         ),
         colors = IconButtonDefaults.filledTonalIconButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface,
         ),
-        modifier = modifier,
+        modifier = modifier.size(40.dp),
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_expressive_back),
@@ -259,6 +276,7 @@ fun ExpressiveCircleIconButton(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsSectionHeader(
     title: String,
@@ -275,7 +293,7 @@ fun SettingsSectionHeader(
         Text(
             text = title,
             color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelLargeEmphasized,
         )
         if (!trailingText.isNullOrEmpty()) {
             Surface(
@@ -434,6 +452,7 @@ fun SettingsSwitchItem(
                         Icon(
                             imageVector = if (isChecked) Icons.Filled.Check else Icons.Filled.Close,
                             contentDescription = null,
+                            tint = if (isChecked && enabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                             modifier = Modifier.size(SwitchDefaults.IconSize),
                         )
                     }
@@ -557,6 +576,8 @@ fun SettingsSingleChoiceDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(28.dp),
         title = {
             Text(
                 text = title,
@@ -568,51 +589,53 @@ fun SettingsSingleChoiceDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                options.forEach { (value, label) ->
+                options.forEachIndexed { index, (value, label) ->
                     val selected = value == selectedValue
-                    val bgColor by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
-                        } else {
-                            Color.Transparent
-                        },
-                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                        label = "dialogOptionBg",
-                    )
-                    Row(
+                    val optionShape = cardShapeFor(cardPositionFor(index, options.size))
+                    Surface(
+                        shape = optionShape,
+                        color = MaterialTheme.colorScheme.surfaceBright,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(bgColor)
-                            .selectable(
-                                selected = selected,
-                                role = Role.RadioButton,
-                                onClick = {
-                                    onSelect(value)
-                                    onDismiss()
-                                },
-                            )
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .clip(optionShape),
                     ) {
-                        RadioButton(
-                            selected = selected,
-                            onClick = null,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = {
+                                        onSelect(value)
+                                        onDismiss()
+                                    },
+                                )
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
+        confirmButton = {},
+        dismissButton = {
+            OutlinedButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(text = stringResource(android.R.string.cancel))
             }
         },
@@ -648,8 +671,8 @@ private fun SettingsCardContainer(
             modifier = rowModifier
                 .fillMaxWidth()
                 .semantics(mergeDescendants = true) {}
-                .defaultMinSize(minHeight = 68.dp)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .defaultMinSize(minHeight = 72.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {

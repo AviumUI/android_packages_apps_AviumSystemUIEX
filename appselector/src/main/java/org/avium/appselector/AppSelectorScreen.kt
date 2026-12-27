@@ -85,7 +85,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -94,7 +94,8 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
@@ -637,7 +638,7 @@ private fun FullscreenSelectorHost(
         containerColor = containerColor,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            LargeTopAppBar(
+            LargeFlexibleTopAppBar(
                 title = {
                     Text(
                         text = title,
@@ -656,9 +657,11 @@ private fun FullscreenSelectorHost(
                             ),
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
                             ),
-                            modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+                            modifier = Modifier
+                                .padding(start = 12.dp, end = 4.dp)
+                                .size(40.dp),
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.avium_selector_ic_back),
@@ -671,7 +674,7 @@ private fun FullscreenSelectorHost(
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = containerColor,
                     scrolledContainerColor = containerColor,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
                 scrollBehavior = scrollBehavior,
@@ -1110,6 +1113,7 @@ private fun SelectorBody(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SelectorSectionHeader(
     title: String,
@@ -1122,7 +1126,7 @@ private fun SelectorSectionHeader(
             .padding(
                 start = 8.dp,
                 end = 8.dp,
-                top = if (isFirst) 12.dp else 18.dp,
+                top = if (isFirst) 12.dp else 20.dp,
                 bottom = 8.dp,
             ),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1131,7 +1135,7 @@ private fun SelectorSectionHeader(
         Text(
             text = title,
             color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelLargeEmphasized,
         )
         if (!trailingText.isNullOrEmpty()) {
             Surface(
@@ -1263,7 +1267,7 @@ private fun SelectorPrivateSpaceCard(
 ) {
     val unavailable = state == PrivateSpaceState.NOT_CREATED || state == PrivateSpaceState.LOCKED
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         modifier = modifier
             .fillMaxWidth()
@@ -1313,13 +1317,12 @@ private fun SelectorPrivateSpaceCard(
                 )
                 Button(
                     onClick = onAction,
+                    shapes = ButtonDefaults.shapes(),
                     enabled = !busy,
-                    shape = CircleShape,
                 ) {
                     if (busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
+                        LoadingIndicator(
+                            modifier = Modifier.size(20.dp),
                             color = MaterialTheme.colorScheme.onPrimary,
                         )
                         Spacer(Modifier.width(8.dp))
@@ -1357,13 +1360,13 @@ private fun SelectorPrivateSpaceCard(
                 )
                 FilledTonalButton(
                     onClick = onAction,
+                    shapes = ButtonDefaults.shapes(),
                     enabled = !busy,
-                    shape = CircleShape,
                 ) {
                     if (busy) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
+                        LoadingIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                         Spacer(Modifier.width(6.dp))
                     }
@@ -1474,8 +1477,8 @@ private fun SelectorAppRow(
                     indication = LocalIndication.current,
                     onClick = onClick,
                 )
-                .defaultMinSize(minHeight = if (isSinglePick) 60.dp else 68.dp)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .defaultMinSize(minHeight = 72.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SelectorDrawableImage(

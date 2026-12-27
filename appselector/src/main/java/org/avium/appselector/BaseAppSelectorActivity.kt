@@ -18,7 +18,7 @@ package org.avium.appselector
 
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.util.TypedValue
+import android.content.res.Configuration
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -167,9 +167,15 @@ abstract class BaseAppSelectorActivity : ComponentActivity() {
         floatingBlurState = blurEnabled
         blurActive = blurEnabled
         val density = resources.displayMetrics.density
-        val color = TypedValue()
-        theme.resolveAttribute(android.R.attr.colorBackground, color, true)
-        val surfaceColor = if (color.resourceId != 0) getColor(color.resourceId) else color.data
+        val isNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val surfaceColor = getColor(
+            if (isNight) {
+                android.R.color.system_surface_container_dark
+            } else {
+                android.R.color.system_surface_container_light
+            },
+        )
         floatingBackground.cornerRadius = 28 * density
         floatingBackground.setColor(
             (surfaceColor and 0x00ffffff) or ((if (blurEnabled) 120 else 255) shl 24),

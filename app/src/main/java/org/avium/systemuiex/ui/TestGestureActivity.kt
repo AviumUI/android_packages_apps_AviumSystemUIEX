@@ -46,6 +46,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -123,7 +124,7 @@ private fun TestGestureScreen(
             item(key = "test_card") {
                 Surface(
                     shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.surfaceBright,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
@@ -242,8 +243,8 @@ private fun SpringActionButton(
     if (isPrimary) {
         Button(
             onClick = onClick,
+            shapes = ButtonDefaults.shapes(),
             interactionSource = interactionSource,
-            shape = CircleShape,
             modifier = buttonModifier,
         ) {
             leadingIcon()
@@ -253,8 +254,8 @@ private fun SpringActionButton(
     } else {
         FilledTonalButton(
             onClick = onClick,
+            shapes = ButtonDefaults.shapes(),
             interactionSource = interactionSource,
-            shape = CircleShape,
             modifier = buttonModifier,
         ) {
             leadingIcon()
