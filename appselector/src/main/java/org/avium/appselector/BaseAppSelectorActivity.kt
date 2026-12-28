@@ -30,6 +30,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.function.Consumer
+import org.avium.motion.blur.AviumBlurMaterialPresets
+import org.avium.motion.blur.AviumWindowBlurBehindHelper
 
 /**
  * Reusable Activity base class that hosts [AppSelectorScreen] with automatic handling for:
@@ -182,14 +184,12 @@ abstract class BaseAppSelectorActivity : ComponentActivity() {
         )
         window.setBackgroundDrawable(floatingBackground)
         window.setBackgroundBlurRadius(0)
-        val attributes = window.attributes
-        attributes.blurBehindRadius = if (blurEnabled) (48 * density).toInt() else 0
-        attributes.flags = if (blurEnabled) {
-            attributes.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-        } else {
-            attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-        }
-        window.attributes = attributes
+        AviumWindowBlurBehindHelper.apply(
+            window = window,
+            blurEnabled = blurEnabled,
+            radiusDp = AviumBlurMaterialPresets.STANDARD_BLUR_RADIUS_DP,
+            style = AviumBlurMaterialPresets.Style.PANEL,
+        )
         window.setDimAmount(if (blurEnabled) 0.10f else 0.25f)
     }
 }
