@@ -88,11 +88,17 @@ class GestureService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Always enter foreground immediately because PhoneWindowManager starts us via
         // PendingIntent.getForegroundService(), avoiding ForegroundServiceDidNotStartInTimeException.
-        startForeground(
-            NOTIFICATION_ID,
-            createNotification(),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
-        )
+        try {
+            startForeground(
+                NOTIFICATION_ID,
+                createNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } catch (e: Exception) {
+            android.util.Log.e("GestureService", "Unable to start foreground service", e)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
 
         if (intent == null) {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -156,9 +162,9 @@ class GestureService : Service() {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
         OverlayManager.setOnOverlayHiddenListener(null)
-        OverlayManager.hide()
+        OverlayManager.hide(animate = false, notifyListener = false)
+        super.onDestroy()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
