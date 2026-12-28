@@ -301,9 +301,11 @@ abstract class BaseAppCircleViewGroup(
         }
 
         if (pendingTouchEvents.isNotEmpty()) {
-            while (pendingTouchEvents.isNotEmpty() && !isDismissing) {
-                val (px, py, isUp) = pendingTouchEvents.removeFirst()
-                dispatchTouchCoordinates(px, py, isUp)
+            post {
+                while (pendingTouchEvents.isNotEmpty() && !isDismissing) {
+                    val (px, py, isUp) = pendingTouchEvents.removeFirst()
+                    dispatchTouchCoordinates(px, py, isUp)
+                }
             }
         }
     }

@@ -21,7 +21,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.display.DisplayManager
 import android.os.Handler
+import android.view.Display
 import android.os.Looper
 import android.util.Log
 import android.view.WindowManager
@@ -42,7 +44,10 @@ object OverlayManager {
 
     private var overlayView: BaseAppCircleViewGroup? = null
     private var appContext: Context? = null
+    private var windowContext: Context? = null
     private var receiverRegistered = false
+    private var onHiddenCallback: (() -> Unit)? = null
+    private const val MAX_QUEUED_TOUCH_EVENTS = 64
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val touchCoordinatesQueue = ConcurrentLinkedQueue<Triple<Float, Float, Boolean>>()
@@ -54,22 +59,32 @@ object OverlayManager {
         }
     }
 
-    fun show(context: Context, isLeft: Boolean, initialTouchX: Float = -1f, initialTouchY: Float = -1f) {
+    fun show(
+        context: Context,
+        isLeft: Boolean,
+        initialTouchX: Float = -1f,
+        initialTouchY: Float = -1f,
+        onHidden: (() -> Unit)? = null,
+    ) {
         val applicationContext = context.applicationContext
         this.appContext = applicationContext
 
         if (overlayView != null) {
-            hide(animate = false)
+            hide(animate = false, notifyHidden = false)
         }
+        onHiddenCallback = onHidden
+
+        val overlayCtx = createOverlayWindowContext(applicationContext)
+        this.windowContext = overlayCtx
 
         val selectedApps = PreferenceHelper.getSelectedApps(applicationContext)
 
         registerProfileReceiver(applicationContext)
 
         val circleView: BaseAppCircleViewGroup = if (isLeft) {
-            LeftAppCircleViewGroup(applicationContext)
+            LeftAppCircleViewGroup(overlayCtx)
         } else {
-            RightAppCircleViewGroup(applicationContext)
+            RightAppCircleViewGroup(overlayCtx)
         }
         overlayView = circleView
 
@@ -113,7 +128,7 @@ object OverlayManager {
         }
 
         try {
-            val windowManager = applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val windowManager = overlayCtx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             windowManager.addView(circleView, BaseAppCircleViewGroup.createWindowLayoutParams())
 
             while (touchCoordinatesQueue.isNotEmpty()) {
@@ -128,8 +143,14 @@ object OverlayManager {
         }
     }
 
-    fun hide(animate: Boolean = false, launchedIndex: Int = -1) {
-        val viewToRemove = overlayView ?: return
+    fun hide(animate: Boolean = false, launchedIndex: Int = -1, notifyHidden: Boolean = true) {
+        val viewToRemove = overlayView
+        val hiddenCallback = onHiddenCallback
+        onHiddenCallback = null
+        if (viewToRemove == null) {
+            if (notifyHidden) hiddenCallback?.invoke()
+            return
+        }
         overlayView = null
         isGestureActive = false
         touchCoordinatesQueue.clear()
@@ -138,20 +159,44 @@ object OverlayManager {
         if (animate) {
             viewToRemove.playOutroAndFinish(launchedIndex = launchedIndex) {
                 removeViewSafely(viewToRemove)
+                if (notifyHidden) hiddenCallback?.invoke()
             }
         } else {
             viewToRemove.cancelAnimations()
             removeViewSafely(viewToRemove)
+            if (notifyHidden) hiddenCallback?.invoke()
+        }
+    }
+
+    private fun createOverlayWindowContext(applicationContext: Context): Context {
+        return try {
+            val dm = applicationContext.getSystemService(DisplayManager::class.java)
+            val display = dm?.getDisplay(Display.DEFAULT_DISPLAY)
+            if (display != null) {
+                applicationContext.createWindowContext(
+                    display,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    null,
+                )
+            } else {
+                applicationContext
+            }
+        } catch (_: Exception) {
+            applicationContext
         }
     }
 
     private fun removeViewSafely(view: BaseAppCircleViewGroup) {
         try {
-            val ctx = appContext ?: view.context
+            val ctx = windowContext ?: view.context
             val windowManager = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             windowManager.removeView(view)
         } catch (_: Exception) {
             // View may already be detached.
+        } finally {
+            if (overlayView == null) {
+                windowContext = null
+            }
         }
     }
 
@@ -183,6 +228,9 @@ object OverlayManager {
 
         val currentView = overlayView
         if (currentView == null) {
+            while (touchCoordinatesQueue.size >= MAX_QUEUED_TOUCH_EVENTS) {
+                touchCoordinatesQueue.poll()
+            }
             touchCoordinatesQueue.add(Triple(x, y, isUp))
         } else {
             mainHandler.post {
@@ -194,7 +242,9 @@ object OverlayManager {
 
         if (isUp) {
             isGestureActive = false
-            touchCoordinatesQueue.clear()
+            if (currentView != null) {
+                touchCoordinatesQueue.clear()
+            }
         }
     }
 }

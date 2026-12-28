@@ -31,7 +31,8 @@ enum class AppProfileTab(val userType: String) {
     fun matches(app: SelectableApp): Boolean = when (this) {
         CLONE -> app.profileType == UserManager.USER_TYPE_PROFILE_CLONE
         PRIVATE -> app.profileType == UserManager.USER_TYPE_PROFILE_PRIVATE
-        MAIN -> !app.selectionKey.contains(':')
+        MAIN -> app.profileType != UserManager.USER_TYPE_PROFILE_CLONE &&
+            app.profileType != UserManager.USER_TYPE_PROFILE_PRIVATE
     }
 
     companion object {

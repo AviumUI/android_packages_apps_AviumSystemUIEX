@@ -21,10 +21,12 @@ package org.avium.systemuiex.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Process
 import org.avium.systemuiex.ui.overlay.OverlayManager
 
 class TouchCoordinatesReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (sentFromUid != Process.SYSTEM_UID) return
         val action = intent.action
         if (action == "org.avium.systemuiex.TOUCH_COORDINATES") {
             val x = intent.getFloatExtra("x", -1f)

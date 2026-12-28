@@ -28,6 +28,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
@@ -84,6 +85,18 @@ class GestureService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val notification = createNotification()
+        try {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } catch (e: Exception) {
+            android.util.Log.e("GestureService", "Unable to start foreground service", e)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
 
         if (intent == null) {
             stopSelf(startId)
@@ -100,9 +113,9 @@ class GestureService : Service() {
         val touchX = intent.getFloatExtra("touchX", intent.getFloatExtra("startX", -1f))
         val touchY = intent.getFloatExtra("touchY", intent.getFloatExtra("startY", -1f))
 
-        val notification = createNotification()
-        startForeground(NOTIFICATION_ID, notification)
-        OverlayManager.show(this, isLeft, touchX, touchY)
+        OverlayManager.show(this, isLeft, touchX, touchY) {
+            stopSelf(startId)
+        }
         return START_NOT_STICKY
     }
 
@@ -139,8 +152,8 @@ class GestureService : Service() {
     }
 
     override fun onDestroy() {
+        OverlayManager.hide(animate = false, notifyHidden = false)
         super.onDestroy()
-        OverlayManager.hide()
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

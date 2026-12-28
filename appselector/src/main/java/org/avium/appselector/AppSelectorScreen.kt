@@ -28,6 +28,7 @@ import android.os.Build
 import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
+import android.util.LruCache
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
@@ -127,6 +128,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -164,7 +166,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private const val TAG = "AviumAppSelector"
@@ -312,6 +316,8 @@ fun AppSelectorScreen(
     }
 
     val loadedApps = remember { mutableStateListOf<SelectableApp>() }
+    var loadedVersion by remember { mutableIntStateOf(0) }
+    var resolvedFallbackApps by remember { mutableStateOf<Map<String, SelectableApp>>(emptyMap()) }
     var isLoading by remember { mutableStateOf(true) }
     var searchQuery by remember { mutableStateOf("") }
     var activeTab by remember(profiles) { mutableStateOf(profiles.first()) }
@@ -319,39 +325,40 @@ fun AppSelectorScreen(
     var privateSpaceBusy by remember { mutableStateOf(false) }
     var reloadNonce by remember { mutableIntStateOf(0) }
 
-    // Authoritative synchronous mirror of the selection so rapid consecutive taps
-    // before recomposition completes (or before async host updates arrive) always
-    // accumulate cleanly without overwriting earlier taps.
+    // Authoritative mirror of the selection so rapid consecutive taps before
+    // async host updates arrive accumulate cleanly without overwriting earlier taps.
     var effectiveSelectedKeys by remember { mutableStateOf(selectedKeys.distinct()) }
     val lastExternalKeys = remember { mutableStateOf(selectedKeys) }
     val inFlightEmissions = remember { ArrayDeque<List<String>>() }
 
-    if (selectedKeys != lastExternalKeys.value) {
-        lastExternalKeys.value = selectedKeys
-        val normalized = selectedKeys.distinct()
-        val allowReorder = (config.behavior as? AppSelectionBehavior.MultiSelect)?.allowReorder == true
-        val exactEchoIdx = inFlightEmissions.indexOfFirst { it == normalized || it == selectedKeys }
-        val unorderedEchoIdx = if (exactEchoIdx >= 0 || allowReorder) {
-            exactEchoIdx
-        } else {
-            val normalizedSet = normalized.toSet()
-            inFlightEmissions.indexOfFirst { emitted ->
-                emitted.size == normalized.size && emitted.toSet() == normalizedSet
+    LaunchedEffect(selectedKeys, config.behavior) {
+        if (selectedKeys != lastExternalKeys.value) {
+            lastExternalKeys.value = selectedKeys
+            val normalized = selectedKeys.distinct()
+            val allowReorder = (config.behavior as? AppSelectionBehavior.MultiSelect)?.allowReorder == true
+            val exactEchoIdx = inFlightEmissions.indexOfFirst { it == normalized || it == selectedKeys }
+            val unorderedEchoIdx = if (exactEchoIdx >= 0 || allowReorder) {
+                exactEchoIdx
+            } else {
+                val normalizedSet = normalized.toSet()
+                inFlightEmissions.indexOfFirst { emitted ->
+                    emitted.size == normalized.size && emitted.toSet() == normalizedSet
+                }
             }
-        }
-        if (unorderedEchoIdx >= 0) {
-            val isStaleEcho = unorderedEchoIdx < inFlightEmissions.lastIndex
-            repeat(unorderedEchoIdx + 1) { inFlightEmissions.removeFirst() }
-            if (!isStaleEcho && !allowReorder && normalized != effectiveSelectedKeys) {
-                // Accept caller's canonical ordering once all earlier emissions have caught up.
+            if (unorderedEchoIdx >= 0) {
+                val isStaleEcho = unorderedEchoIdx < inFlightEmissions.lastIndex
+                repeat(unorderedEchoIdx + 1) { inFlightEmissions.removeFirst() }
+                if (!isStaleEcho && !allowReorder && normalized != effectiveSelectedKeys) {
+                    // Accept caller's canonical ordering once all earlier emissions have caught up.
+                    effectiveSelectedKeys = normalized
+                }
+            } else {
+                inFlightEmissions.clear()
                 effectiveSelectedKeys = normalized
             }
-        } else {
+        } else if (selectedKeys.distinct() == effectiveSelectedKeys && inFlightEmissions.isNotEmpty()) {
             inFlightEmissions.clear()
-            effectiveSelectedKeys = normalized
         }
-    } else if (selectedKeys.distinct() == effectiveSelectedKeys && inFlightEmissions.isNotEmpty()) {
-        inFlightEmissions.clear()
     }
 
     val currentConfig by rememberUpdatedState(config)
@@ -381,16 +388,41 @@ fun AppSelectorScreen(
         val apps = AppSelectorRepository.getLaunchableApps(context)
         loadedApps.clear()
         loadedApps.addAll(apps)
+        loadedVersion++
         val behavior = currentConfig.behavior
         if (behavior is AppSelectionBehavior.MultiSelect && !behavior.matchByPackageName) {
             val snapshot = effectiveSelectedKeys
-            val pruned = snapshot.filter { AppSelectorRepository.keepSelection(context, it) }
+            val pruned = withContext(Dispatchers.IO) {
+                snapshot.filter { AppSelectorRepository.keepSelection(context, it) }
+            }
             if (pruned.size != snapshot.size) {
                 commitSelection(pruned)
             }
         }
         refreshPrivateSpace()
         isLoading = false
+    }
+
+    LaunchedEffect(loadedVersion, effectiveSelectedKeys, config.behavior) {
+        val behavior = config.behavior as? AppSelectionBehavior.MultiSelect
+        if (behavior == null || behavior.matchByPackageName) {
+            if (resolvedFallbackApps.isNotEmpty()) resolvedFallbackApps = emptyMap()
+            return@LaunchedEffect
+        }
+        val knownKeys = loadedApps.mapTo(HashSet(loadedApps.size)) { it.selectionKey }
+        val missingKeys = effectiveSelectedKeys.distinct().filter { it !in knownKeys }
+        if (missingKeys.isEmpty()) {
+            if (resolvedFallbackApps.isNotEmpty()) resolvedFallbackApps = emptyMap()
+            return@LaunchedEffect
+        }
+        val resolved = withContext(Dispatchers.IO) {
+            buildMap {
+                for (key in missingKeys) {
+                    AppSelectorRepository.resolveApp(context, key)?.let { put(key, it) }
+                }
+            }
+        }
+        resolvedFallbackApps = resolved
     }
 
     DisposableEffect(context) {
@@ -438,6 +470,7 @@ fun AppSelectorScreen(
         privateSpaceBusy = true
         if (lock) {
             loadedApps.removeAll { it.profileType == UserManager.USER_TYPE_PROFILE_PRIVATE }
+            loadedVersion++
         }
         scope.launch {
             try {
@@ -513,7 +546,7 @@ fun AppSelectorScreen(
             privateSpaceBusy)
 
     val filteredByProfileAndSearch = remember(
-        loadedApps.toList(),
+        loadedVersion,
         activeTab,
         searchQuery,
         config.appFilter,
@@ -535,7 +568,8 @@ fun AppSelectorScreen(
     }
 
     val selectedInfos = remember(
-        loadedApps.toList(),
+        loadedVersion,
+        resolvedFallbackApps,
         effectiveSelectedKeys,
         activeTab,
         searchQuery,
@@ -557,7 +591,7 @@ fun AppSelectorScreen(
                 val info = if (behavior.matchByPackageName) {
                     loadedApps.firstOrNull { it.packageName == key && activeTab.matches(it) }
                 } else {
-                    byKey[key] ?: AppSelectorRepository.resolveApp(context, key)
+                    byKey[key] ?: resolvedFallbackApps[key]
                 }
                 if (info != null &&
                     seenSelectionKeys.add(info.selectionKey) &&
@@ -2062,6 +2096,19 @@ private fun SelectorAlphabetRail(
     }
 }
 
+private class SelectorDrawableKey(val drawable: Drawable, val sizePx: Int) {
+    override fun equals(other: Any?): Boolean =
+        other is SelectorDrawableKey && other.drawable === drawable && other.sizePx == sizePx
+
+    override fun hashCode(): Int =
+        31 * System.identityHashCode(drawable) + sizePx
+}
+
+private val selectorDrawableCache = object : LruCache<SelectorDrawableKey, ImageBitmap>(4 * 1024) {
+    override fun sizeOf(key: SelectorDrawableKey, value: ImageBitmap): Int =
+        ((value.width.toLong() * value.height.toLong() * 4L) / 1024L).toInt().coerceAtLeast(1)
+}
+
 @Composable
 private fun SelectorDrawableImage(
     drawable: Drawable,
@@ -2070,18 +2117,43 @@ private fun SelectorDrawableImage(
     modifier: Modifier = Modifier,
 ) {
     val sizePx = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
-    val bitmap = remember(drawable, sizePx) { drawable.toSelectorImageBitmap(sizePx) }
-    Image(
-        bitmap = bitmap,
-        contentDescription = contentDescription,
-        modifier = modifier.size(size),
-    )
+    val cacheKey = remember(drawable, sizePx) { SelectorDrawableKey(drawable, sizePx) }
+    val immediate = remember(cacheKey) {
+        selectorDrawableCache.get(cacheKey) ?: drawable.asDirectSelectorImageBitmapOrNull(sizePx)
+    }
+    val bitmap by produceState<ImageBitmap?>(initialValue = immediate, key1 = cacheKey) {
+        if (value == null) {
+            value = withContext(Dispatchers.Default) {
+                selectorDrawableCache.get(cacheKey) ?: drawable.toSelectorImageBitmap(sizePx).also {
+                    selectorDrawableCache.put(cacheKey, it)
+                }
+            }
+        }
+    }
+    val img = bitmap
+    if (img != null) {
+        Image(
+            bitmap = img,
+            contentDescription = contentDescription,
+            modifier = modifier.size(size),
+        )
+    } else {
+        Spacer(modifier = modifier.size(size))
+    }
+}
+
+private fun Drawable.asDirectSelectorImageBitmapOrNull(sizePx: Int): ImageBitmap? {
+    if (this is BitmapDrawable) {
+        val bmp = bitmap
+        if (bmp != null && !bmp.isRecycled && bmp.width == sizePx && bmp.height == sizePx) {
+            return bmp.asImageBitmap()
+        }
+    }
+    return null
 }
 
 private fun Drawable.toSelectorImageBitmap(sizePx: Int): ImageBitmap {
-    if (this is BitmapDrawable && bitmap != null && bitmap.width == sizePx && bitmap.height == sizePx) {
-        return bitmap.asImageBitmap()
-    }
+    asDirectSelectorImageBitmapOrNull(sizePx)?.let { return it }
     val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
     val copy = constantState?.newDrawable()?.mutate() ?: this
