@@ -9,6 +9,8 @@ android_library {
     use_resource_processor: true,
 
     static_libs: [
+        "AviumBlurMotionPlatform",
+        "AviumBlurMotionCompose",
         "kotlin-stdlib",
         "kotlinx_coroutines_android",
         "androidx.core_core-ktx",
