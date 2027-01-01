@@ -28,9 +28,10 @@ data class AppSelectorRequest(
     val title: String = "",
     val style: AppSelectorStyle = AppSelectorStyle.FULLSCREEN,
     val singlePick: Boolean = false,
+    val singleSelect: Boolean = false,
     val maxSelection: Int? = null,
     val allowReorder: Boolean = false,
-    val matchByPackageName: Boolean = false,
+    val matchByPackageName: Boolean? = null,
     val profiles: List<AppProfileTab> = AppProfileTab.ALL,
     val showPackageName: Boolean? = null,
     val showSearchBar: Boolean = true,
@@ -82,19 +83,27 @@ open class AppSelectorActivity : BaseAppSelectorActivity() {
     private val isSinglePick: Boolean
         get() = intent.getBooleanExtra(EXTRA_SINGLE_PICK, false)
 
+    private val isSingleSelect: Boolean
+        get() = intent.getBooleanExtra(EXTRA_SINGLE_SELECT, false)
+
+    private val isSingleAction: Boolean
+        get() = isSinglePick || isSingleSelect
+
     override fun provideSelectorConfig(): AppSelectorConfig {
         val styleName = intent.getStringExtra(EXTRA_STYLE)
         val style = styleName?.let { runCatching { AppSelectorStyle.valueOf(it) }.getOrNull() }
             ?: defaultStyle()
         val singlePick = isSinglePick
+        val singleSelect = isSingleSelect
+        val matchByPackage = intent.getBooleanExtra(EXTRA_MATCH_BY_PACKAGE, singleSelect)
         val maxRaw = intent.getIntExtra(EXTRA_MAX_SELECTION, -1)
-        val behavior = if (singlePick) {
-            AppSelectionBehavior.SinglePick
-        } else {
-            AppSelectionBehavior.MultiSelect(
+        val behavior = when {
+            singlePick -> AppSelectionBehavior.SinglePick
+            singleSelect -> AppSelectionBehavior.SingleSelect(matchByPackageName = matchByPackage)
+            else -> AppSelectionBehavior.MultiSelect(
                 maxCount = maxRaw.takeIf { it > 0 },
                 allowReorder = intent.getBooleanExtra(EXTRA_ALLOW_REORDER, false),
-                matchByPackageName = intent.getBooleanExtra(EXTRA_MATCH_BY_PACKAGE, false),
+                matchByPackageName = matchByPackage,
             )
         }
         val profileNames = intent.getStringArrayListExtra(EXTRA_PROFILES)
@@ -149,7 +158,7 @@ open class AppSelectorActivity : BaseAppSelectorActivity() {
     }
 
     override fun onSelectorClosed() {
-        if (!isSinglePick) {
+        if (!isSingleAction) {
             setResult(
                 Activity.RESULT_OK,
                 Intent().putStringArrayListExtra(
@@ -165,6 +174,7 @@ open class AppSelectorActivity : BaseAppSelectorActivity() {
         const val EXTRA_TITLE = "org.avium.appselector.EXTRA_TITLE"
         const val EXTRA_STYLE = "org.avium.appselector.EXTRA_STYLE"
         const val EXTRA_SINGLE_PICK = "org.avium.appselector.EXTRA_SINGLE_PICK"
+        const val EXTRA_SINGLE_SELECT = "org.avium.appselector.EXTRA_SINGLE_SELECT"
         const val EXTRA_MAX_SELECTION = "org.avium.appselector.EXTRA_MAX_SELECTION"
         const val EXTRA_ALLOW_REORDER = "org.avium.appselector.EXTRA_ALLOW_REORDER"
         const val EXTRA_MATCH_BY_PACKAGE = "org.avium.appselector.EXTRA_MATCH_BY_PACKAGE"
@@ -185,18 +195,19 @@ open class AppSelectorActivity : BaseAppSelectorActivity() {
         const val EXTRA_RESULT_PICKED_PACKAGE = "org.avium.appselector.RESULT_PICKED_PACKAGE"
 
         fun createIntent(context: Context, request: AppSelectorRequest): Intent {
-            val targetClass = if (request.style == AppSelectorStyle.FLOATING_BLUR) {
-                FloatingAppSelectorActivity::class.java
-            } else {
-                AppSelectorActivity::class.java
+            val targetClass = when (request.style) {
+                AppSelectorStyle.FLOATING_BLUR -> FloatingAppSelectorActivity::class.java
+                AppSelectorStyle.DIALOG -> DialogAppSelectorActivity::class.java
+                else -> AppSelectorActivity::class.java
             }
             return Intent(context, targetClass).apply {
                 putExtra(EXTRA_TITLE, request.title)
                 putExtra(EXTRA_STYLE, request.style.name)
                 putExtra(EXTRA_SINGLE_PICK, request.singlePick)
+                putExtra(EXTRA_SINGLE_SELECT, request.singleSelect)
                 request.maxSelection?.let { putExtra(EXTRA_MAX_SELECTION, it) }
                 putExtra(EXTRA_ALLOW_REORDER, request.allowReorder)
-                putExtra(EXTRA_MATCH_BY_PACKAGE, request.matchByPackageName)
+                request.matchByPackageName?.let { putExtra(EXTRA_MATCH_BY_PACKAGE, it) }
                 putStringArrayListExtra(
                     EXTRA_PROFILES,
                     ArrayList(request.profiles.map { it.name }),
@@ -221,4 +232,11 @@ open class AppSelectorActivity : BaseAppSelectorActivity() {
  */
 class FloatingAppSelectorActivity : AppSelectorActivity() {
     override fun defaultStyle(): AppSelectorStyle = AppSelectorStyle.FLOATING_BLUR
+}
+
+/**
+ * Modal dialog variant of [AppSelectorActivity] backed by `Theme.AviumAppSelector.Dialog`.
+ */
+class DialogAppSelectorActivity : AppSelectorActivity() {
+    override fun defaultStyle(): AppSelectorStyle = AppSelectorStyle.DIALOG
 }

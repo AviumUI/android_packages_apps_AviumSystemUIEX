@@ -26,6 +26,9 @@ enum class AppSelectorStyle {
     /** Centered rounded floating window with optional cross-window blur and header badge/close button. */
     FLOATING_BLUR,
 
+    /** MD3 Expressive modal dialog with title header, search bar, app list, and cancel button. */
+    DIALOG,
+
     /** Chrome-less embedded list body for placing inside custom Scaffolds, BottomSheets, or Tabs. */
     EMBEDDED,
 }
@@ -39,6 +42,17 @@ sealed class AppSelectionBehavior {
      * Commonly used with [AppSelectorStyle.FLOATING_BLUR] or pickers.
      */
     data object SinglePick : AppSelectionBehavior()
+
+    /**
+     * Single-choice selection mode: displays the currently selected app with a radio indicator
+     * and highlighted container; tapping any app immediately invokes `onAppPicked`.
+     *
+     * @param matchByPackageName When true, deduplicates and highlights selections by `packageName`;
+     *   when false, matches by profile-aware `selectionKey`.
+     */
+    data class SingleSelect(
+        val matchByPackageName: Boolean = true,
+    ) : AppSelectionBehavior()
 
     /**
      * Multi-select mode with "Selected Apps" and "All Apps" sections.

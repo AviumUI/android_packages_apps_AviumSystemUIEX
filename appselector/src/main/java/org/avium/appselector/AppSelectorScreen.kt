@@ -70,6 +70,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -101,12 +102,15 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -144,8 +148,10 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -155,6 +161,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -242,8 +250,41 @@ fun AppSelectorTheme(
 }
 
 /**
+ * Ready-to-use MD3 Expressive modal dialog hosting [AppSelectorScreen] with [AppSelectorStyle.DIALOG].
+ */
+@Composable
+fun AppSelectorDialog(
+    config: AppSelectorConfig,
+    onDismiss: () -> Unit,
+    selectedKeys: List<String> = emptyList(),
+    refreshKey: Int = 0,
+    onSelectionChanged: (List<String>) -> Unit = {},
+    onAppPicked: (SelectableApp) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        AppSelectorScreen(
+            config = config.copy(style = AppSelectorStyle.DIALOG),
+            selectedKeys = selectedKeys,
+            refreshKey = refreshKey,
+            onSelectionChanged = onSelectionChanged,
+            onAppPicked = onAppPicked,
+            onClose = onDismiss,
+            modifier = modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 420.dp)
+                .fillMaxHeight(0.76f)
+                .heightIn(max = 600.dp),
+        )
+    }
+}
+
+/**
  * Universal, self-contained Composable app selector supporting [AppSelectorStyle.FULLSCREEN],
- * [AppSelectorStyle.FLOATING_BLUR], and [AppSelectorStyle.EMBEDDED].
+ * [AppSelectorStyle.FLOATING_BLUR], [AppSelectorStyle.DIALOG], and [AppSelectorStyle.EMBEDDED].
  *
  * Automatically loads launchable apps across configured profiles, listens for profile availability
  * changes, and manages Private Space create/unlock/lock flows.
@@ -274,10 +315,54 @@ fun AppSelectorScreen(
     var privateSpaceBusy by remember { mutableStateOf(false) }
     var reloadNonce by remember { mutableIntStateOf(0) }
 
-    val currentSelectedKeys by rememberUpdatedState(selectedKeys)
+    // Authoritative synchronous mirror of the selection so rapid consecutive taps
+    // before recomposition completes (or before async host updates arrive) always
+    // accumulate cleanly without overwriting earlier taps.
+    var effectiveSelectedKeys by remember { mutableStateOf(selectedKeys.distinct()) }
+    val lastExternalKeys = remember { mutableStateOf(selectedKeys) }
+    val inFlightEmissions = remember { ArrayDeque<List<String>>() }
+
+    if (selectedKeys != lastExternalKeys.value) {
+        lastExternalKeys.value = selectedKeys
+        val normalized = selectedKeys.distinct()
+        val allowReorder = (config.behavior as? AppSelectionBehavior.MultiSelect)?.allowReorder == true
+        val exactEchoIdx = inFlightEmissions.indexOfFirst { it == normalized || it == selectedKeys }
+        val unorderedEchoIdx = if (exactEchoIdx >= 0 || allowReorder) {
+            exactEchoIdx
+        } else {
+            val normalizedSet = normalized.toSet()
+            inFlightEmissions.indexOfFirst { emitted ->
+                emitted.size == normalized.size && emitted.toSet() == normalizedSet
+            }
+        }
+        if (unorderedEchoIdx >= 0) {
+            val isStaleEcho = unorderedEchoIdx < inFlightEmissions.lastIndex
+            repeat(unorderedEchoIdx + 1) { inFlightEmissions.removeFirst() }
+            if (!isStaleEcho && !allowReorder && normalized != effectiveSelectedKeys) {
+                // Accept caller's canonical ordering once all earlier emissions have caught up.
+                effectiveSelectedKeys = normalized
+            }
+        } else {
+            inFlightEmissions.clear()
+            effectiveSelectedKeys = normalized
+        }
+    } else if (selectedKeys.distinct() == effectiveSelectedKeys && inFlightEmissions.isNotEmpty()) {
+        inFlightEmissions.clear()
+    }
+
     val currentConfig by rememberUpdatedState(config)
     val currentOnSelectionChanged by rememberUpdatedState(onSelectionChanged)
     val currentSearchQuery by rememberUpdatedState(searchQuery)
+
+    fun commitSelection(next: List<String>) {
+        if (next == effectiveSelectedKeys) return
+        effectiveSelectedKeys = next
+        if (inFlightEmissions.size >= 32) {
+            inFlightEmissions.removeFirst()
+        }
+        inFlightEmissions.addLast(next)
+        currentOnSelectionChanged(next)
+    }
 
     fun refreshPrivateSpace() {
         privateSpaceState = AppSelectorRepository.getPrivateSpaceState(context, activeTab)
@@ -293,14 +378,14 @@ fun AppSelectorScreen(
         loadedApps = apps
         val behavior = currentConfig.behavior
         if (behavior is AppSelectionBehavior.MultiSelect && !behavior.matchByPackageName) {
-            val snapshot = currentSelectedKeys
+            val snapshot = effectiveSelectedKeys
             val removed = withContext(Dispatchers.IO) {
                 snapshot.filterNot { AppSelectorRepository.keepSelection(context, it) }.toSet()
             }
             if (removed.isNotEmpty()) {
-                val updated = currentSelectedKeys.filterNot { it in removed }
-                if (updated.size != currentSelectedKeys.size) {
-                    currentOnSelectionChanged(updated)
+                val updated = effectiveSelectedKeys.filterNot { it in removed }
+                if (updated.size != effectiveSelectedKeys.size) {
+                    commitSelection(updated)
                 }
             }
         }
@@ -308,7 +393,7 @@ fun AppSelectorScreen(
         isLoading = false
     }
 
-    LaunchedEffect(selectedKeys, loadedApps, config.behavior) {
+    LaunchedEffect(effectiveSelectedKeys, loadedApps, config.behavior) {
         val behavior = config.behavior as? AppSelectionBehavior.MultiSelect
         if (behavior == null || behavior.matchByPackageName) {
             if (fallbackResolvedApps.isNotEmpty()) {
@@ -317,7 +402,7 @@ fun AppSelectorScreen(
             return@LaunchedEffect
         }
         val loadedKeys = loadedApps.mapTo(HashSet(loadedApps.size)) { it.selectionKey }
-        val missingKeys = selectedKeys.distinct().filter { it !in loadedKeys }
+        val missingKeys = effectiveSelectedKeys.distinct().filter { it !in loadedKeys }
         if (missingKeys.isEmpty()) {
             if (fallbackResolvedApps.isNotEmpty()) {
                 fallbackResolvedApps = emptyMap()
@@ -401,39 +486,51 @@ fun AppSelectorScreen(
         }
     }
 
-    fun handleToggle(app: SelectableApp, add: Boolean) {
-        val behavior = config.behavior as? AppSelectionBehavior.MultiSelect ?: return
-        val key = if (behavior.matchByPackageName) app.packageName else app.selectionKey
-        val next = selectedKeys.toMutableList()
-        if (add) {
-            val max = behavior.maxCount
-            if (max != null && next.size >= max) {
-                val msg = config.limitExceededMessage?.invoke(max)
-                    ?: context.getString(R.string.avium_selector_limit_toast, max)
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                return
+    val onToggleApp: (SelectableApp, Boolean) -> Unit = remember {
+        { app, add ->
+            val cfg = currentConfig
+            val behavior = cfg.behavior as? AppSelectionBehavior.MultiSelect
+            if (behavior != null) {
+                val key = if (behavior.matchByPackageName) app.packageName else app.selectionKey
+                val current = effectiveSelectedKeys
+                if (add) {
+                    if (!current.contains(key)) {
+                        val max = behavior.maxCount
+                        if (max != null && current.size >= max) {
+                            val msg = cfg.limitExceededMessage?.invoke(max)
+                                ?: context.getString(R.string.avium_selector_limit_toast, max)
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                        } else {
+                            commitSelection(current + key)
+                        }
+                    }
+                } else if (current.contains(key)) {
+                    commitSelection(current.filterNot { it == key })
+                }
             }
-            if (!next.contains(key)) {
-                next.add(key)
-            }
-        } else {
-            next.remove(key)
         }
-        onSelectionChanged(next)
     }
 
-    fun handleReorder(fromKey: String, toKey: String): Boolean {
-        val behavior = currentConfig.behavior as? AppSelectionBehavior.MultiSelect ?: return false
-        if (!behavior.allowReorder || currentSearchQuery.isNotBlank()) return false
-        val keys = currentSelectedKeys
-        val fromIdx = keys.indexOf(fromKey)
-        val toIdx = keys.indexOf(toKey)
-        if (fromIdx < 0 || toIdx < 0 || fromIdx == toIdx) return false
-        val next = keys.toMutableList()
-        val moved = next.removeAt(fromIdx)
-        next.add(toIdx, moved)
-        currentOnSelectionChanged(next)
-        return true
+    val onReorderKeys: (String, String) -> Boolean = remember {
+        { fromKey, toKey ->
+            val behavior = currentConfig.behavior as? AppSelectionBehavior.MultiSelect
+            if (behavior == null || !behavior.allowReorder || currentSearchQuery.isNotBlank()) {
+                false
+            } else {
+                val current = effectiveSelectedKeys
+                val fromIdx = current.indexOf(fromKey)
+                val toIdx = current.indexOf(toKey)
+                if (fromIdx < 0 || toIdx < 0 || fromIdx == toIdx) {
+                    false
+                } else {
+                    val next = current.toMutableList()
+                    val moved = next.removeAt(fromIdx)
+                    next.add(toIdx, moved)
+                    commitSelection(next)
+                    true
+                }
+            }
+        }
     }
 
     val privateUnavailable = activeTab == AppProfileTab.PRIVATE &&
@@ -466,7 +563,7 @@ fun AppSelectorScreen(
     val selectedInfos = remember(
         loadedApps,
         fallbackResolvedApps,
-        selectedKeys,
+        effectiveSelectedKeys,
         activeTab,
         searchQuery,
         config.behavior,
@@ -483,7 +580,7 @@ fun AppSelectorScreen(
             }
             val list = ArrayList<SelectableApp>()
             val seenSelectionKeys = HashSet<String>()
-            for (key in selectedKeys.distinct()) {
+            for (key in effectiveSelectedKeys.distinct()) {
                 val info = if (behavior.matchByPackageName) {
                     loadedApps.firstOrNull { it.packageName == key && activeTab.matches(it) }
                 } else {
@@ -505,18 +602,27 @@ fun AppSelectorScreen(
         }
     }
 
-    val availableApps = remember(filteredByProfileAndSearch, selectedKeys, config.behavior) {
+    val availableApps = remember(filteredByProfileAndSearch, effectiveSelectedKeys, config.behavior) {
         when (val behavior = config.behavior) {
             AppSelectionBehavior.SinglePick -> filteredByProfileAndSearch
-            is AppSelectionBehavior.MultiSelect -> {
+            is AppSelectionBehavior.SingleSelect -> {
                 if (behavior.matchByPackageName) {
                     filteredByProfileAndSearch
-                        .filter { !selectedKeys.contains(it.packageName) }
                         .distinctBy { it.packageName }
                         .sortedWith(AppSelectorRepository.appComparator)
                 } else {
                     filteredByProfileAndSearch
-                        .filter { !selectedKeys.contains(it.selectionKey) }
+                }
+            }
+            is AppSelectionBehavior.MultiSelect -> {
+                if (behavior.matchByPackageName) {
+                    filteredByProfileAndSearch
+                        .filter { !effectiveSelectedKeys.contains(it.packageName) }
+                        .distinctBy { it.packageName }
+                        .sortedWith(AppSelectorRepository.appComparator)
+                } else {
+                    filteredByProfileAndSearch
+                        .filter { !effectiveSelectedKeys.contains(it.selectionKey) }
                         .sortedWith(AppSelectorRepository.appComparator)
                 }
             }
@@ -545,13 +651,15 @@ fun AppSelectorScreen(
                     privateUnavailable = privateUnavailable,
                     onPrivateSpaceAction = ::handlePrivateSpaceAction,
                     isLoading = isLoading,
-                    selectedKeysCount = selectedKeys.size,
+                    selectedKeys = effectiveSelectedKeys,
+                    selectedKeysCount = effectiveSelectedKeys.size,
                     selectedInfos = selectedInfos,
                     availableApps = availableApps,
                     isFloating = false,
+                    isDialog = false,
                     onPickApp = onAppPicked,
-                    onToggleApp = ::handleToggle,
-                    onReorderKeys = ::handleReorder,
+                    onToggleApp = onToggleApp,
+                    onReorderKeys = onReorderKeys,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding),
@@ -579,13 +687,50 @@ fun AppSelectorScreen(
                     privateUnavailable = privateUnavailable,
                     onPrivateSpaceAction = ::handlePrivateSpaceAction,
                     isLoading = isLoading,
-                    selectedKeysCount = selectedKeys.size,
+                    selectedKeys = effectiveSelectedKeys,
+                    selectedKeysCount = effectiveSelectedKeys.size,
                     selectedInfos = selectedInfos,
                     availableApps = availableApps,
                     isFloating = true,
+                    isDialog = false,
                     onPickApp = onAppPicked,
-                    onToggleApp = ::handleToggle,
-                    onReorderKeys = ::handleReorder,
+                    onToggleApp = onToggleApp,
+                    onReorderKeys = onReorderKeys,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                )
+            }
+        }
+
+        AppSelectorStyle.DIALOG -> {
+            DialogSelectorHost(
+                title = resolvedTitle,
+                headerIconRes = config.floatingHeaderIconRes,
+                onClose = onClose,
+                modifier = modifier,
+            ) {
+                SelectorBody(
+                    config = config,
+                    profiles = profiles,
+                    activeTab = activeTab,
+                    onSelectTab = { activeTab = it },
+                    searchQuery = searchQuery,
+                    onSearchQueryChange = { searchQuery = it },
+                    privateSpaceState = privateSpaceState,
+                    privateSpaceBusy = privateSpaceBusy,
+                    privateUnavailable = privateUnavailable,
+                    onPrivateSpaceAction = ::handlePrivateSpaceAction,
+                    isLoading = isLoading,
+                    selectedKeys = effectiveSelectedKeys,
+                    selectedKeysCount = effectiveSelectedKeys.size,
+                    selectedInfos = selectedInfos,
+                    availableApps = availableApps,
+                    isFloating = false,
+                    isDialog = true,
+                    onPickApp = onAppPicked,
+                    onToggleApp = onToggleApp,
+                    onReorderKeys = onReorderKeys,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
@@ -606,13 +751,15 @@ fun AppSelectorScreen(
                 privateUnavailable = privateUnavailable,
                 onPrivateSpaceAction = ::handlePrivateSpaceAction,
                 isLoading = isLoading,
-                selectedKeysCount = selectedKeys.size,
+                selectedKeys = effectiveSelectedKeys,
+                selectedKeysCount = effectiveSelectedKeys.size,
                 selectedInfos = selectedInfos,
                 availableApps = availableApps,
                 isFloating = false,
+                isDialog = false,
                 onPickApp = onAppPicked,
-                onToggleApp = ::handleToggle,
-                onReorderKeys = ::handleReorder,
+                onToggleApp = onToggleApp,
+                onReorderKeys = onReorderKeys,
                 modifier = modifier.fillMaxSize(),
             )
         }
@@ -777,6 +924,87 @@ private fun FloatingSelectorHost(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
+private fun DialogSelectorHost(
+    title: String,
+    headerIconRes: Int?,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+
+    val fastEffects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    val defaultSpatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center,
+    ) {
+        AnimatedVisibility(
+            visible = entered,
+            enter = fadeIn(fastEffects) + scaleIn(initialScale = 0.94f, animationSpec = defaultSpatial),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(28.dp)),
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (headerIconRes != null) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        painter = painterResource(headerIconRes),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    content()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = onClose) {
+                            Text(text = stringResource(android.R.string.cancel))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
 private fun SelectorBody(
     config: AppSelectorConfig,
     profiles: List<AppProfileTab>,
@@ -789,10 +1017,12 @@ private fun SelectorBody(
     privateUnavailable: Boolean,
     onPrivateSpaceAction: () -> Unit,
     isLoading: Boolean,
+    selectedKeys: List<String>,
     selectedKeysCount: Int,
     selectedInfos: List<SelectableApp>,
     availableApps: List<SelectableApp>,
     isFloating: Boolean,
+    isDialog: Boolean,
     onPickApp: (SelectableApp) -> Unit,
     onToggleApp: (SelectableApp, Boolean) -> Unit,
     onReorderKeys: (String, String) -> Boolean,
@@ -802,10 +1032,32 @@ private fun SelectorBody(
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     val isSinglePick = config.behavior is AppSelectionBehavior.SinglePick
+    val singleSelectConfig = config.behavior as? AppSelectionBehavior.SingleSelect
+    val isUnifiedList = isSinglePick || singleSelectConfig != null
     val multiConfig = config.behavior as? AppSelectionBehavior.MultiSelect
 
-    val availableStartIndex = remember(isSinglePick, privateUnavailable, selectedInfos.size) {
-        if (privateUnavailable || isSinglePick) {
+    var hasAutoScrolled by remember(activeTab) { mutableStateOf(false) }
+    LaunchedEffect(isLoading, availableApps, singleSelectConfig, activeTab) {
+        if (!hasAutoScrolled &&
+            !isLoading &&
+            availableApps.isNotEmpty() &&
+            singleSelectConfig != null &&
+            searchQuery.isBlank() &&
+            selectedKeys.isNotEmpty()
+        ) {
+            val targetIdx = availableApps.indexOfFirst { app ->
+                val matchKey = if (singleSelectConfig.matchByPackageName) app.packageName else app.selectionKey
+                selectedKeys.contains(matchKey)
+            }
+            hasAutoScrolled = true
+            if (targetIdx > 0) {
+                listState.scrollToItem(targetIdx)
+            }
+        }
+    }
+
+    val availableStartIndex = remember(isUnifiedList, privateUnavailable, selectedInfos.size) {
+        if (privateUnavailable || isUnifiedList) {
             0
         } else {
             1 + (if (selectedInfos.isEmpty()) 1 else selectedInfos.size) + 1
@@ -833,10 +1085,10 @@ private fun SelectorBody(
                     scope.launch { listState.scrollToItem(0) }
                 },
                 placeholder = config.searchHint ?: stringResource(R.string.avium_selector_search_hint),
-                containerColor = if (isFloating) {
-                    MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.85f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceBright
+                containerColor = when {
+                    isFloating -> MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.85f)
+                    isDialog -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    else -> MaterialTheme.colorScheme.surfaceBright
                 },
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
@@ -894,6 +1146,13 @@ private fun SelectorBody(
                 var draggingKey by remember { mutableStateOf<String?>(null) }
                 var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
+                LaunchedEffect(canReorder, activeTab, searchQuery) {
+                    if (!canReorder && draggingKey != null) {
+                        draggingKey = null
+                        dragOffsetY = 0f
+                    }
+                }
+
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
@@ -905,7 +1164,7 @@ private fun SelectorBody(
                     ),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    if (isSinglePick) {
+                    if (isUnifiedList) {
                         if (availableApps.isEmpty()) {
                             item(key = "single_empty") {
                                 SelectorEmptyCard(
@@ -922,10 +1181,15 @@ private fun SelectorBody(
                                 items = availableApps,
                                 key = { _, app -> "pick_${app.selectionKey}" },
                             ) { index, app ->
+                                val isRadioSelected = singleSelectConfig != null && selectedKeys.contains(
+                                    if (singleSelectConfig.matchByPackageName) app.packageName else app.selectionKey,
+                                )
                                 SelectorAppRow(
                                     app = app,
                                     position = selectorCardPositionFor(index, availableApps.size),
-                                    isSinglePick = true,
+                                    isSinglePick = isSinglePick,
+                                    isSingleSelect = singleSelectConfig != null,
+                                    isRadioSelected = isRadioSelected,
                                     showPackageName = config.showPackageName,
                                     isSelectedSection = false,
                                     showDragHandle = false,
@@ -933,7 +1197,13 @@ private fun SelectorBody(
                                     isDragging = false,
                                     dragTranslationY = 0f,
                                     onClick = {
-                                        view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                                        view.performHapticFeedback(
+                                            if (singleSelectConfig != null) {
+                                                HapticFeedbackConstants.CLOCK_TICK
+                                            } else {
+                                                HapticFeedbackConstants.CONTEXT_CLICK
+                                            },
+                                        )
                                         onPickApp(app)
                                     },
                                     modifier = animateSelectorItem(),
@@ -1393,6 +1663,8 @@ private fun SelectorAppRow(
     dragTranslationY: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isSingleSelect: Boolean = false,
+    isRadioSelected: Boolean = false,
     canMoveUp: Boolean = false,
     canMoveDown: Boolean = false,
     onMoveUp: () -> Unit = {},
@@ -1401,7 +1673,9 @@ private fun SelectorAppRow(
     onDragDelta: (Float, Float) -> Unit = { _, _ -> },
     onDragEnd: () -> Unit = {},
 ) {
-    val shape = animatedSelectorCardShape(if (isDragging) SelectorCardPosition.Single else position)
+    val shape = animatedSelectorCardShape(
+        if (isDragging || (isSingleSelect && isRadioSelected)) SelectorCardPosition.Single else position,
+    )
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     var rowHeightPx by remember { mutableFloatStateOf(160f) }
@@ -1426,6 +1700,7 @@ private fun SelectorAppRow(
     val bgColor by animateColorAsState(
         targetValue = when {
             isDragging -> MaterialTheme.colorScheme.secondaryContainer
+            isSingleSelect && isRadioSelected -> MaterialTheme.colorScheme.secondaryContainer
             isFloating -> MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.68f)
             isSelectedSection -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.42f)
             else -> MaterialTheme.colorScheme.surfaceBright
@@ -1434,7 +1709,7 @@ private fun SelectorAppRow(
         label = "selectorRowBg",
     )
 
-    val stateDesc = if (isSinglePick) {
+    val stateDesc = if (isSinglePick || isSingleSelect) {
         null
     } else {
         stringResource(
@@ -1463,6 +1738,7 @@ private fun SelectorAppRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics(mergeDescendants = true) {
+                    if (isSingleSelect) selected = isRadioSelected
                     if (stateDesc != null) stateDescription = stateDesc
                     val a11yActions = buildList {
                         if (canMoveUp) {
@@ -1477,6 +1753,7 @@ private fun SelectorAppRow(
                 .clickable(
                     interactionSource = interactionSource,
                     indication = LocalIndication.current,
+                    role = if (isSingleSelect) Role.RadioButton else null,
                     onClick = onClick,
                 )
                 .defaultMinSize(minHeight = 72.dp)
@@ -1497,7 +1774,11 @@ private fun SelectorAppRow(
                 Text(
                     text = app.appName,
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = if (isSingleSelect && isRadioSelected) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1505,14 +1786,28 @@ private fun SelectorAppRow(
                     Text(
                         text = app.packageName,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                        color = if (isSingleSelect && isRadioSelected) {
+                            MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
-            if (isSinglePick) {
+            if (isSingleSelect) {
+                Spacer(Modifier.width(8.dp))
+                RadioButton(
+                    selected = isRadioSelected,
+                    onClick = null,
+                    colors = RadioButtonDefaults.colors(
+                        selectedColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                )
+            } else if (isSinglePick) {
                 Spacer(Modifier.width(8.dp))
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -1639,20 +1934,23 @@ private fun SelectorAlphabetRail(
     var railHeightPx by remember { mutableIntStateOf(1) }
     var activeIndex by remember { mutableIntStateOf(-1) }
     var touchY by remember { mutableFloatStateOf(0f) }
-    val currentOnSelectLetter by rememberUpdatedState(onSelectLetter)
+    val latestLetters by rememberUpdatedState(letters)
+    val latestOnSelectLetter by rememberUpdatedState(onSelectLetter)
 
     fun indexForY(y: Float): Int {
-        if (letters.isEmpty() || railHeightPx <= 0) return -1
-        return ((y / railHeightPx) * letters.size).toInt().coerceIn(0, letters.lastIndex)
+        val currentLetters = latestLetters
+        if (currentLetters.isEmpty() || railHeightPx <= 0) return -1
+        return ((y / railHeightPx) * currentLetters.size).toInt().coerceIn(0, currentLetters.lastIndex)
     }
 
     fun selectAt(y: Float) {
         touchY = y.coerceIn(0f, railHeightPx.toFloat())
         val idx = indexForY(y)
-        if (idx >= 0 && idx != activeIndex) {
+        val currentLetters = latestLetters
+        if (idx in currentLetters.indices && idx != activeIndex) {
             activeIndex = idx
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            currentOnSelectLetter(letters[idx])
+            latestOnSelectLetter(currentLetters[idx])
         }
     }
 

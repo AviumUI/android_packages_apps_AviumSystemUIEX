@@ -85,7 +85,9 @@ abstract class BaseAppSelectorActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val initialConfig = provideSelectorConfig()
         selectorConfig = initialConfig
-        if (initialConfig.style != AppSelectorStyle.FLOATING_BLUR) {
+        if (initialConfig.style != AppSelectorStyle.FLOATING_BLUR &&
+            initialConfig.style != AppSelectorStyle.DIALOG
+        ) {
             enableEdgeToEdge()
         }
 
@@ -96,6 +98,9 @@ abstract class BaseAppSelectorActivity : ComponentActivity() {
         if (initialConfig.style == AppSelectorStyle.FLOATING_BLUR) {
             overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
             updateFloatingBackground(windowManager.isCrossWindowBlurEnabled)
+            setFinishOnTouchOutside(true)
+        } else if (initialConfig.style == AppSelectorStyle.DIALOG) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
             setFinishOnTouchOutside(true)
         }
 
@@ -154,6 +159,14 @@ abstract class BaseAppSelectorActivity : ComponentActivity() {
             )
             window.setGravity(Gravity.CENTER)
             windowManager.addCrossWindowBlurEnabledListener(mainExecutor, blurListener)
+        } else if (selectorConfig.style == AppSelectorStyle.DIALOG) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            val density = resources.displayMetrics.density
+            window.setLayout(
+                minOf((bounds.width() * 0.92f).toInt(), (420 * density).toInt()),
+                minOf((bounds.height() * 0.76f).toInt(), (600 * density).toInt()),
+            )
+            window.setGravity(Gravity.CENTER)
         }
     }
 

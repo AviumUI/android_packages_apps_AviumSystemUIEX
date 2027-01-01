@@ -70,16 +70,27 @@ object AppSelectorRepository {
         return "${users.getSerialNumberForUser(user)}:$packageName"
     }
 
+    private fun isUserAvailable(users: UserManager, user: UserHandle): Boolean {
+        if (user == Process.myUserHandle()) return true
+        return try {
+            !users.isQuietModeEnabled(user) && users.isUserUnlocked(user)
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     fun resolveUser(context: Context, selection: String): UserHandle? {
         if (!selection.contains(':')) return Process.myUserHandle()
         val serial = selection.substringBefore(':').toLongOrNull() ?: return null
         val users = context.getSystemService(UserManager::class.java)
-        val user = users.getUserForSerialNumber(serial) ?: return null
+        val user = try {
+            users.getUserForSerialNumber(serial)
+        } catch (_: SecurityException) {
+            null
+        } ?: return null
         val launcher = context.getSystemService(LauncherApps::class.java)
         return user.takeIf {
-            launcher.profiles.contains(it) &&
-                !users.isQuietModeEnabled(it) &&
-                users.isUserUnlocked(it)
+            launcher.profiles.contains(it) && isUserAvailable(users, it)
         }
     }
 
@@ -87,12 +98,16 @@ object AppSelectorRepository {
         val users = context.getSystemService(UserManager::class.java)
         val user = if (selection.contains(':')) {
             val serial = selection.substringBefore(':').toLongOrNull() ?: return false
-            users.getUserForSerialNumber(serial) ?: return false
+            try {
+                users.getUserForSerialNumber(serial) ?: return false
+            } catch (_: SecurityException) {
+                return true
+            }
         } else {
             Process.myUserHandle()
         }
         // Keep temporarily unavailable profiles, but reclaim slots for uninstalled apps.
-        if (users.isQuietModeEnabled(user) || !users.isUserUnlocked(user)) return true
+        if (!isUserAvailable(users, user)) return true
         return try {
             context.getSystemService(LauncherApps::class.java)
                 .getActivityList(selection.substringAfter(':'), user).isNotEmpty()
@@ -133,7 +148,7 @@ object AppSelectorRepository {
             val launcher = context.getSystemService(LauncherApps::class.java)
             val users = context.getSystemService(UserManager::class.java)
             launcher.profiles
-                .filter { !users.isQuietModeEnabled(it) && users.isUserUnlocked(it) }
+                .filter { isUserAvailable(users, it) }
                 .flatMap { user ->
                     val activities = try {
                         launcher.getActivityList(null, user)

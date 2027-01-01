@@ -13,5 +13,11 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@style/Theme.AviumAppSelector.Floating" />
+
+        <activity
+            android:name="org.avium.appselector.DialogAppSelectorActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.AviumAppSelector.Dialog" />
     </application>
 </manifest>
