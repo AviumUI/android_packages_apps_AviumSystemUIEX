@@ -69,8 +69,8 @@ class MainActivity : ComponentActivity() {
     private fun openMiFreeform() {
         val intent = Intent().apply {
             component = ComponentName(
-                "com.sunshine.freeform",
-                "com.sunshine.freeform.ui.splash.SplashActivity",
+                "org.avium.smartsidebar",
+                "org.avium.smartsidebar.SidebarSettingsActivity",
             )
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
