@@ -581,6 +581,7 @@ abstract class BaseAppCircleViewGroup(
             }
             MotionEvent.ACTION_UP -> {
                 if (isTouching) {
+                    updateSelectedIcon(event.x, event.y)
                     handleTouchUp()
                 }
                 return true
@@ -796,6 +797,10 @@ abstract class BaseAppCircleViewGroup(
                 updateSelectedIcon(x, y)
             }
             isUp -> {
+                if (x >= 0f && y >= 0f) {
+                    hasReceivedTouch = true
+                    updateSelectedIcon(x, y)
+                }
                 handleTouchUp()
             }
         }
