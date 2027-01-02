@@ -23,8 +23,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.display.DisplayManager
 import android.os.Handler
-import android.view.Display
 import android.os.Looper
+import android.os.SystemClock
+import android.view.Display
 import android.util.Log
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
@@ -48,9 +49,17 @@ object OverlayManager {
     private var receiverRegistered = false
     private var onHiddenCallback: (() -> Unit)? = null
     private const val MAX_QUEUED_TOUCH_EVENTS = 64
+    private const val MAX_QUEUED_TOUCH_AGE_MS = 500L
+
+    private data class QueuedTouchEvent(
+        val x: Float,
+        val y: Float,
+        val isUp: Boolean,
+        val uptimeMs: Long,
+    )
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val touchCoordinatesQueue = ConcurrentLinkedQueue<Triple<Float, Float, Boolean>>()
+    private val touchCoordinatesQueue = ConcurrentLinkedQueue<QueuedTouchEvent>()
     private var isGestureActive = false
 
     private val profileReceiver = object : BroadcastReceiver() {
@@ -131,11 +140,13 @@ object OverlayManager {
             val windowManager = overlayCtx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             windowManager.addView(circleView, BaseAppCircleViewGroup.createWindowLayoutParams())
 
+            val now = SystemClock.uptimeMillis()
             while (touchCoordinatesQueue.isNotEmpty()) {
-                val touch = touchCoordinatesQueue.poll()
-                touch?.let { (x, y, isUp) ->
-                    circleView.dispatchTouchCoordinates(x, y, isUp)
+                val touch = touchCoordinatesQueue.poll() ?: break
+                if (now - touch.uptimeMs > MAX_QUEUED_TOUCH_AGE_MS) {
+                    continue
                 }
+                circleView.dispatchTouchCoordinates(touch.x, touch.y, touch.isUp)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Unable to show gesture overlay", e)
@@ -231,7 +242,9 @@ object OverlayManager {
             while (touchCoordinatesQueue.size >= MAX_QUEUED_TOUCH_EVENTS) {
                 touchCoordinatesQueue.poll()
             }
-            touchCoordinatesQueue.add(Triple(x, y, isUp))
+            touchCoordinatesQueue.add(
+                QueuedTouchEvent(x, y, isUp, SystemClock.uptimeMillis()),
+            )
         } else {
             mainHandler.post {
                 if (overlayView === currentView) {
